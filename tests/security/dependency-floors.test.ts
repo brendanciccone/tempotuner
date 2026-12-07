@@ -139,6 +139,9 @@ describe("browserslist query cache (GHSA / Dependabot #79)", () => {
 // sharp and undici under miniflare, minimatch under typescript-estree. The
 // other floors below now hold through the lockfile alone, which is what these
 // tests read, so they still catch a regression.
+//
+// December 2026 added three more overrides, each with a floor below: ws under
+// miniflare, cross-spawn, and minimatch 11.x.
 // ----------------------------------------------------------------
 
 // Resolved from the cwd rather than from `import.meta.url`: the jsdom
@@ -193,6 +196,7 @@ describe("patched-release comparison", () => {
     expect(isAtLeast("5.0.2", "5.0.3")).toBe(false)
     expect(isAtLeast("8.22.9", "8.23.0")).toBe(false)
     expect(isAtLeast("7.1.0", "7.1.1")).toBe(false)
+    expect(isAtLeast("11.0.9", "11.0.10")).toBe(false)
   })
 })
 
@@ -270,5 +274,23 @@ describe("brace-expansion floors (GHSA-q2hr-2g5m-vwhr, GHSA-qhr7-859c-m2p7, GHSA
     })
 
     expect(belowFloor).toEqual([])
+  })
+})
+
+// ----------------------------------------------------------------
+// minimatch also has two majors in the tree. GHSA-3924-r96c-gp9w affects only
+// 11.0.6 to 11.0.9, and eslint's own minimatch stays on 3.x, which the advisory
+// does not cover, so the floor applies to the 11.x entries alone.
+// ----------------------------------------------------------------
+
+describe("minimatch 11.x floor (GHSA-3924-r96c-gp9w)", () => {
+  const locked11 = lockedVersionsOf("minimatch").filter((version) => version.startsWith("11."))
+
+  it("appears in the lockfile", () => {
+    expect(locked11.length).toBeGreaterThan(0)
+  })
+
+  it("resolves every 11.x entry at or above 11.0.10", () => {
+    expect(locked11.filter((version) => !isAtLeast(version, "11.0.10"))).toEqual([])
   })
 })

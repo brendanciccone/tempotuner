@@ -13,7 +13,10 @@ overrides:
   # GHSA-4w7w-5xrc-9h26 and 22 other undici advisories: the same miniflare pins undici 7.28.0. Remove when miniflare requires undici >= 7.30.1 (wrangler 4.162.0's does).
   "miniflare>undici": "^7.30.1"
   # GHSA-g3hv-75wg-m249: typescript-estree 8.72 takes minimatch ^10, which has no fix. Remove when @typescript-eslint/typescript-estree requires minimatch >= 11.0.1 (8.73.0 does; 7 days old on 2026-11-23).
-  "@typescript-eslint/typescript-estree>minimatch": "^11.0.1"
+  # GHSA-3924-r96c-gp9w: minimatch 11.0.6 to 11.0.9 has a cache-key flaw, so the floor here is 11.0.10.
+  "@typescript-eslint/typescript-estree>minimatch": "^11.0.10"
+  # The same advisory, for minimatch 11.x reached through any other parent. Remove when a lockfile built without this override resolves no minimatch 11.x below 11.0.10.
+  "minimatch@>=11.0.0 <11.0.10": "11.0.10"
   # GHSA-37g9-w4hg-h9qr: miniflare pins ws 8.21.0, which has a memory exhaustion flaw. Remove when miniflare requires ws >= 8.23.0.
   "miniflare>ws": "^8.23.0"
   # GHSA-ghv9-86vm-4v8m and two more: cross-spawn below 7.1.1 allows command injection on Windows. Remove when a lockfile built without this override resolves no cross-spawn below 7.1.1.
