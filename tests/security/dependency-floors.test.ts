@@ -191,6 +191,8 @@ describe("patched-release comparison", () => {
     expect(isAtLeast("8.3.2", "8.3.3")).toBe(false)
     expect(isAtLeast("8.2.3", "8.3.3")).toBe(false)
     expect(isAtLeast("5.0.2", "5.0.3")).toBe(false)
+    expect(isAtLeast("8.22.9", "8.23.0")).toBe(false)
+    expect(isAtLeast("7.1.0", "7.1.1")).toBe(false)
   })
 })
 
@@ -214,6 +216,14 @@ describe.each([
     floor: "7.29.1",
     advisories:
       "GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-3wwx-pv8p-q78v, GHSA-pmjh-fq2x-6v4x, GHSA-3xpg-4rpp-hhhm, GHSA-2jfj-6hjv-fm6j, GHSA-rx4f-c7p8-82vq, GHSA-r53p-7pc4-xj5r, GHSA-2gqq-gqf2-x968, GHSA-8436-99hf-9mmv",
+  },
+  // Both held by overrides in pnpm-workspace.yaml: miniflare pins ws 8.21.0, and
+  // cross-spawn's dependents accept 7.0.6.
+  { name: "ws", floor: "8.23.0", advisories: "GHSA-37g9-w4hg-h9qr" },
+  {
+    name: "cross-spawn",
+    floor: "7.1.1",
+    advisories: "GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f",
   },
 ])("$name floor ($advisories)", ({ name, floor }) => {
   // A rename or a dropped dependency would leave the version assertion below
