@@ -14,3 +14,7 @@ overrides:
   "miniflare>undici": "^7.30.1"
   # GHSA-g3hv-75wg-m249: typescript-estree 8.72 takes minimatch ^10, which has no fix. Remove when @typescript-eslint/typescript-estree requires minimatch >= 11.0.1 (8.73.0 does; 7 days old on 2026-11-23).
   "@typescript-eslint/typescript-estree>minimatch": "^11.0.1"
+  # GHSA-37g9-w4hg-h9qr: miniflare pins ws 8.21.0, which has a memory exhaustion flaw. Remove when miniflare requires ws >= 8.23.0.
+  "miniflare>ws": "^8.23.0"
+  # GHSA-ghv9-86vm-4v8m and two more: cross-spawn below 7.1.1 allows command injection on Windows. Remove when nothing in the tree resolves below 7.1.1.
+  "cross-spawn@<7.1.1": "^7.1.1"
