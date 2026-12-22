@@ -217,10 +217,11 @@ describe.each([
   },
   { name: "@vitest/mocker", floor: "5.0.3", advisories: "GHSA-qxg6-89mg-rqv8, GHSA-xp26-3454-mjgp" },
   {
+    // 7.30.1 is the floor for GHSA-4w7w-5xrc-9h26 and the advisories published with it.
     name: "undici",
-    floor: "7.29.1",
+    floor: "7.30.1",
     advisories:
-      "GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-3wwx-pv8p-q78v, GHSA-pmjh-fq2x-6v4x, GHSA-3xpg-4rpp-hhhm, GHSA-2jfj-6hjv-fm6j, GHSA-rx4f-c7p8-82vq, GHSA-r53p-7pc4-xj5r, GHSA-2gqq-gqf2-x968, GHSA-8436-99hf-9mmv",
+      "GHSA-4w7w-5xrc-9h26, GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-3wwx-pv8p-q78v, GHSA-pmjh-fq2x-6v4x, GHSA-3xpg-4rpp-hhhm, GHSA-2jfj-6hjv-fm6j, GHSA-rx4f-c7p8-82vq, GHSA-r53p-7pc4-xj5r, GHSA-2gqq-gqf2-x968, GHSA-8436-99hf-9mmv",
   },
   // All three held by overrides in pnpm-workspace.yaml: miniflare pins ws 8.21.0,
   // cross-spawn's dependents accept 7.0.6, and svgo and css-select accept css-what 7.
