@@ -16,6 +16,11 @@ yarn.lock
 .npmrc
 *.pem
 
+# Editor backups and swap files, which can hold a copy of a secret
+*.bak
+*~
+*.sw[nop]
+
 # Cloudflare local state
 .wrangler/
 
