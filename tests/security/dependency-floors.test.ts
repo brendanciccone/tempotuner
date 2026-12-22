@@ -140,8 +140,9 @@ describe("browserslist query cache (GHSA / Dependabot #79)", () => {
 // other floors below now hold through the lockfile alone, which is what these
 // tests read, so they still catch a regression.
 //
-// December 2026 added three more overrides, each with a floor below: ws under
-// miniflare, cross-spawn, and minimatch 11.x.
+// December 2026 added four more overrides, each with a floor below: ws under
+// miniflare, cross-spawn, minimatch 11.x and css-what. The November three went,
+// because miniflare and typescript-estree now ask for patched versions themselves.
 // ----------------------------------------------------------------
 
 // Resolved from the cwd rather than from `import.meta.url`: the jsdom
@@ -221,13 +222,18 @@ describe.each([
     advisories:
       "GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-3wwx-pv8p-q78v, GHSA-pmjh-fq2x-6v4x, GHSA-3xpg-4rpp-hhhm, GHSA-2jfj-6hjv-fm6j, GHSA-rx4f-c7p8-82vq, GHSA-r53p-7pc4-xj5r, GHSA-2gqq-gqf2-x968, GHSA-8436-99hf-9mmv",
   },
-  // Both held by overrides in pnpm-workspace.yaml: miniflare pins ws 8.21.0, and
-  // cross-spawn's dependents accept 7.0.6.
+  // All three held by overrides in pnpm-workspace.yaml: miniflare pins ws 8.21.0,
+  // cross-spawn's dependents accept 7.0.6, and svgo and css-select accept css-what 7.
   { name: "ws", floor: "8.23.0", advisories: "GHSA-37g9-w4hg-h9qr" },
   {
     name: "cross-spawn",
     floor: "7.1.1",
     advisories: "GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f",
+  },
+  {
+    name: "css-what",
+    floor: "8.1.0",
+    advisories: "GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff",
   },
 ])("$name floor ($advisories)", ({ name, floor }) => {
   // A rename or a dropped dependency would leave the version assertion below
