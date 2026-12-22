@@ -38,7 +38,7 @@ Redeploy an earlier version from the Cloudflare dashboard (Worker, then **Deploy
 
 ## Environment variables
 
-None. The app has no API keys, secrets or build-time configuration (see `.env.example`).
+None. The app has no API keys, secrets or build-time configuration.
 
 ## Domains
 
