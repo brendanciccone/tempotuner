@@ -375,7 +375,7 @@ describe("metronome accessibility", () => {
     expect(screen.getByRole("slider", { name: "Tempo in beats per minute" })).toBeInTheDocument()
   })
 
-  it("puts the calculator heading straight under the page's h1", () => {
+  it("gives the calculator a level 2 heading, one below the h1 in app.tsx", () => {
     render(<Metronome bpm={120} onBpmChange={() => {}} />)
 
     expect(screen.getByRole("heading", { level: 2, name: /calculator/i })).toBeInTheDocument()
