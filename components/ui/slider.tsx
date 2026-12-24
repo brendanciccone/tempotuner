@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 const Slider = React.forwardRef<
   React.ComponentRef<typeof SliderPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>
->(({ className, ...props }, ref) => (
+>(({ className, "aria-label": ariaLabel, ...props }, ref) => (
   <SliderPrimitive.Root
     ref={ref}
     className={cn("relative flex w-full touch-none select-none items-center", className)}
@@ -18,7 +18,8 @@ const Slider = React.forwardRef<
     <SliderPrimitive.Track className="relative h-6 w-full grow overflow-hidden rounded-sm border-2 border-stroke-dim bg-screen-well">
       <SliderPrimitive.Range className="absolute h-full bg-[repeating-linear-gradient(90deg,var(--fill)_0_8px,transparent_8px_12px)] box-glow" />
     </SliderPrimitive.Track>
-    <SliderPrimitive.Thumb className="block h-9 w-1.5 -translate-x-px bg-fill-bright box-glow cursor-pointer focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:outline-offset-[3px] data-[disabled]:pointer-events-none data-[disabled]:bg-ink-faint data-[disabled]:shadow-none" />
+    {/* The thumb is the element with role="slider", so the name goes here. */}
+    <SliderPrimitive.Thumb aria-label={ariaLabel} className="block h-9 w-1.5 -translate-x-px bg-fill-bright box-glow cursor-pointer focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:outline-offset-[3px] data-[disabled]:pointer-events-none data-[disabled]:bg-ink-faint data-[disabled]:shadow-none" />
   </SliderPrimitive.Root>
 ))
 Slider.displayName = SliderPrimitive.Root.displayName

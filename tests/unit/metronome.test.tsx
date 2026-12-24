@@ -367,3 +367,17 @@ describe("metronome audio session", () => {
     expect(() => toggle()).not.toThrow()
   })
 })
+
+describe("metronome accessibility", () => {
+  it("names the tempo slider on the element that has the slider role", () => {
+    render(<Metronome bpm={120} onBpmChange={() => {}} />)
+
+    expect(screen.getByRole("slider", { name: "Tempo in beats per minute" })).toBeInTheDocument()
+  })
+
+  it("puts the calculator heading straight under the page's h1", () => {
+    render(<Metronome bpm={120} onBpmChange={() => {}} />)
+
+    expect(screen.getByRole("heading", { level: 2, name: /calculator/i })).toBeInTheDocument()
+  })
+})

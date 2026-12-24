@@ -24,7 +24,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 ## Where things live
 
-- `src/pages/`: `index.astro` (the app island), `404.astro` (noindex) and `sitemap.xml.ts`, which renders `lib/sitemap.ts`.
+- `src/pages/`: `index.astro` (the app island), `404.astro` (noindex), `privacy.astro` (the privacy policy: noindex, linked from the panel's footer) and `sitemap.xml.ts`, which renders `lib/sitemap.ts`.
 - `src/layouts/console-layout.astro`: the `<head>` (title, description, OpenGraph tags, fonts, icons) and the screen frame.
 - `src/styles/globals.css`: the Green Console theme and its design tokens. Its header lists the six laws every component is styled against.
 - `components/`: `app.tsx` (the island), the tuner, tap tempo and metronome, and `ui/` (shadcn-style Radix primitives, configured in `components.json`).
@@ -41,6 +41,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - Style with Tailwind classes and the tokens in `globals.css`, merged with `cn()` from `lib/utils.ts`. One phosphor green only: hierarchy comes from brightness and inverse video, never a second hue.
 - The README has no changelog and no test counts; commit messages and PRs hold that history.
 - Docs (README, DEPLOY.md, this file) use no em or en dashes.
+- Keep `src/pages/privacy.astro` true: it says no audio leaves the device, nothing is saved and no cookies are set. Update it and its date if that changes.
 
 ## Gotchas
 

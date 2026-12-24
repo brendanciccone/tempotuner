@@ -420,7 +420,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
         </div>
         <div className="flex flex-col gap-4">
           {/* Top Row - Metronome On/Off Button and Time Signature */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
               onClick={handleToggleMetronome}
               variant={isPlaying ? "default" : "outline"}
@@ -528,11 +528,11 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
       {/* Note Calculations Section as an expandable region */}
       <div className="mt-4 overflow-hidden rounded-lg border-2 border-stroke-dim">
         {/* The heading wraps the trigger rather than sitting inside it: <button>
-            only accepts phrasing content, so a nested <h3> is invalid markup and
+            only accepts phrasing content, so a nested <h2> is invalid markup and
             loses its heading semantics in the a11y tree. aria-expanded already
             announces open/closed, so the old sr-only duplicate is gone — it only
             padded the button's accessible name. */}
-        <h3>
+        <h2>
           <button
             type="button"
             onClick={handleNotesToggle}
@@ -543,7 +543,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
             <span>Delay & Reverb Calculator</span>
             <span aria-hidden="true">{isNotesExpanded ? "▲" : "▼"}</span>
           </button>
-        </h3>
+        </h2>
 
         <div id="delay-reverb-table" hidden={!isNotesExpanded}>
           <div className="px-4 pb-4">
