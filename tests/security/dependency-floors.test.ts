@@ -198,6 +198,7 @@ describe("patched-release comparison", () => {
     expect(isAtLeast("8.22.9", "8.23.0")).toBe(false)
     expect(isAtLeast("7.1.0", "7.1.1")).toBe(false)
     expect(isAtLeast("11.0.9", "11.0.10")).toBe(false)
+    expect(isAtLeast("4.0.2", "4.1.0")).toBe(false)
   })
 })
 
@@ -236,6 +237,8 @@ describe.each([
     floor: "8.1.0",
     advisories: "GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff",
   },
+  // Held by the css-select override: svgo asks for css-select 6, which brings domutils 3.
+  { name: "domutils", floor: "4.1.0", advisories: "GHSA-qx47-vpjg-465w" },
 ])("$name floor ($advisories)", ({ name, floor }) => {
   // A rename or a dropped dependency would leave the version assertion below
   // with nothing to iterate, passing while the floor went unchecked.
