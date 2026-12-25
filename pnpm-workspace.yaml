@@ -17,3 +17,6 @@ overrides:
   # GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff: selector injection and stack exhaustion.
   # Remove when svgo and css-select both resolve css-what >= 8.1.0 without this override.
   "css-what@7": "8.1.0"
+  # GHSA-qx47-vpjg-465w: svgo 4.1.0 pins css-select ^6, whose domutils 3 slows down on deeply nested documents.
+  # css-select 7 uses domutils 4. Build-time only. Remove when svgo requires css-select >= 7.
+  "css-select@6": "^7.0.0"

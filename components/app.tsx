@@ -131,6 +131,15 @@ export default function App() {
         >
           {activeTab === "tuner" && <Tuner key="tuner-component" />}
         </div>
+
+        <footer className="mt-4 flex justify-center text-sm text-ink-dim">
+          <a
+            href="/privacy/"
+            className="py-2 underline underline-offset-4 hover:text-ink-bright focus:outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:outline-offset-[3px]"
+          >
+            Privacy
+          </a>
+        </footer>
       </div>
     </main>
   )

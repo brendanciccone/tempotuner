@@ -1,0 +1,52 @@
+---
+import ConsoleLayout from "../layouts/console-layout.astro"
+
+// Linked from the panel's footer but kept out of search and the sitemap. Every
+// line is a claim about what the app does: change it, and the date, if the app
+// starts saving, sending or measuring anything.
+const EFFECTIVE = { iso: "2026-12-24", text: "December 24, 2026" }
+
+const LINK =
+  "underline underline-offset-4 text-ink-bright hover:no-underline focus:outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:outline-offset-[3px]"
+const HEADING = "mt-8 mb-2 text-xl tracking-body text-ink-bright text-glow"
+---
+
+<ConsoleLayout title="Privacy policy - TempoTuner">
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="flex-1 p-5 sm:p-6">
+    <div class="mx-auto w-full max-w-[36em]">
+      <h1 class="text-3xl text-ink-bright text-glow">Privacy policy</h1>
+      <p class="mt-3 text-sm text-ink-dim">
+        Effective <time datetime={EFFECTIVE.iso}>{EFFECTIVE.text}</time>
+      </p>
+
+      <h2 class={HEADING}>Your microphone</h2>
+      <p>
+        The tuner listens through your microphone to find the note you are playing. It does this on your device. The
+        sound is never recorded, saved or sent anywhere, and the microphone turns off when you switch to Tempo or leave
+        the page.
+      </p>
+
+      <h2 class={HEADING}>What we collect</h2>
+      <p>
+        TempoTuner has no accounts, forms or ads. It sets no cookies and does not save your settings.
+      </p>
+      <p class="mt-3">
+        Cloudflare hosts the app. Like any web host, it handles your IP address, browser type and the pages you ask for,
+        to deliver the app and keep it secure. It may also measure visits and page speed, and we only see totals. See{" "}
+        <a class={LINK} href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.
+      </p>
+      <p class="mt-3">We do not sell or share information about you, and we do not track you across other sites.</p>
+
+      <h2 class={HEADING}>Questions</h2>
+      <p>
+        Four Pixels LLC runs TempoTuner. Ask us anything through{" "}
+        <a class={LINK} href="https://fourpixels.xyz/#contact">our contact form</a>.
+      </p>
+
+      <p class="mt-10">
+        <a class={LINK} href="/">Back to TempoTuner</a>
+      </p>
+    </div>
+  </main>
+</ConsoleLayout>
