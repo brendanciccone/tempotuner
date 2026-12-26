@@ -2,19 +2,18 @@ import { defineConfig, fontProviders } from "astro/config"
 import react from "@astrojs/react"
 import tailwindcss from "@tailwindcss/vite"
 
-// Both faces are bitmap: VT323 carries everything, Silkscreen is reserved for
-// the micro labels that ride under 12px. Each has a single weight and no
-// italic, so only 400/normal is requested. The files are downloaded at build
-// time and served from this site, never hotlinked from Google.
-const bitmapFace = (name, cssVariable) => ({
+// Michroma sets the badge and Barlow Semi Condensed everything else. The files
+// are downloaded at build time and served from this site, never hotlinked from
+// Google.
+const googleFont = (name, cssVariable, weights) => ({
   provider: fontProviders.google(),
   name,
   cssVariable,
-  weights: [400],
+  weights,
   styles: ["normal"],
   subsets: ["latin"],
   display: "swap",
-  fallbacks: ["monospace"],
+  fallbacks: ["sans-serif"],
 })
 
 // The oldest browsers the build supports. Tailwind 4 puts every rule in a
@@ -35,5 +34,8 @@ export default defineConfig({
     plugins: [tailwindcss({ optimize: false })],
     build: { target: BROWSER_TARGETS, cssTarget: BROWSER_TARGETS },
   },
-  fonts: [bitmapFace("VT323", "--font-vt323"), bitmapFace("Silkscreen", "--font-silkscreen")],
+  fonts: [
+    googleFont("Barlow Semi Condensed", "--font-barlow", [500, 600]),
+    googleFont("Michroma", "--font-michroma", [400]),
+  ],
 })

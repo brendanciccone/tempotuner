@@ -7,8 +7,8 @@ import { beforeAll, describe, expect, it } from "vitest"
 import astroConfig from "@/astro.config.mjs"
 
 // ----------------------------------------------------------------
-// What the build does to the stylesheet, checked on its output: each of these
-// was right in globals.css and wrong in the file browsers received.
+// What the build does to the stylesheet, checked on its output: the source can
+// be right and the file browsers receive still wrong.
 // ----------------------------------------------------------------
 
 const repoRoot = path.resolve(import.meta.dirname, "../..")
@@ -43,19 +43,15 @@ describe("built stylesheet", () => {
       .filter((file) => file.fileName.endsWith(".css"))
       .map((file) => String(file.source))
       .join("")
-    expect(css).toContain(".ac-screen")
+    expect(css).toContain(".unit")
   }, 30_000)
 
-  it("keeps the standard backdrop-filter beside the prefixed one", () => {
-    // Chrome and Firefox read only the standard property.
-    const bloom = /\.ac-bloom\{[^}]*\}/.exec(css)?.[0] ?? ""
-    expect(bloom).toContain("-webkit-backdrop-filter:")
-    expect(bloom).toMatch(/[;{]backdrop-filter:/)
+  it("adds the prefix Safari needs to stop taps selecting text", () => {
+    expect(css).toMatch(/-webkit-user-select:none;user-select:none/)
   })
 
   it("keeps the 100vh fallback for browsers without svh", () => {
-    const screen = /\.ac-screen\{[^}]*\}/.exec(css)?.[0] ?? ""
-    expect(screen).toMatch(/min-height:100vh.*min-height:100svh/)
+    expect(css).toMatch(/min-height:100vh;[^}]*min-height:100svh/)
   })
 
   it("writes media queries Safari 15 can read", () => {

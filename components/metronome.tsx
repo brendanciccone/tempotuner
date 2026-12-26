@@ -1,11 +1,18 @@
-import * as React from "react"
-
 import { useState, useEffect, useRef } from "react"
-import { Slider } from "@/components/ui/slider"
-import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectGroup, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
-import * as SelectPrimitive from "@radix-ui/react-select"
 import { BeatIndicator } from "@/components/beat-indicator"
+import { Button } from "@/components/ui/button"
+import { Fault } from "@/components/ui/fault"
+import { Knob } from "@/components/ui/knob"
+import { Section } from "@/components/ui/section"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { resumeAudioContext } from "@/utils/audio-context"
 import {
@@ -85,29 +92,13 @@ const setAudioSessionType = (type: AudioSessionType): void => {
   navigator.audioSession.type = type
 }
 
-// Custom SelectItem with the selection marker on the right
-const CustomSelectItem = React.forwardRef<
-  React.ComponentRef<typeof SelectPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Item
-    ref={ref}
-    className={cn(
-      "relative flex w-full cursor-pointer select-none items-center justify-between rounded-sm py-1.5 pl-3 pr-8 text-base uppercase tracking-body outline-none",
-      "focus:bg-fill focus:text-on-fill data-[disabled]:pointer-events-none data-[disabled]:text-ink-faint",
-      className,
-    )}
-    {...props}
-  >
-    <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-    <span className="absolute right-2 flex w-4 items-center justify-center">
-      <SelectPrimitive.ItemIndicator>
-        <span aria-hidden="true">◂</span>
-      </SelectPrimitive.ItemIndicator>
-    </span>
-  </SelectPrimitive.Item>
-))
-CustomSelectItem.displayName = SelectPrimitive.Item.displayName
+const TIME_SIGNATURE_GROUPS = [
+  { label: "Common", signatures: ["2/4", "3/4", "4/4"] },
+  { label: "Compound", signatures: ["6/8", "9/8", "12/8"] },
+  { label: "Other", signatures: ["5/4", "7/8"] },
+] as const
+
+const TEMPO_MARKS = [40, 80, 120, 160, 200, 240] as const
 
 const DEFAULT_TIME_SIGNATURE = "4/4"
 
@@ -316,7 +307,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
 
   // Something other than the stop button parked the audio: on iOS a phone
   // call, Siri or the lock screen does. Resume it, and if the browser refuses,
-  // stop, so the panel never reads "Running" over silence.
+  // stop, so the panel never shows a running metronome over silence.
   const recoverAudio = () => {
     const context = audioContextRef.current
     if (!context || !isPlayingRef.current || document.hidden || context.state === "running") return
@@ -406,11 +397,6 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     }
   }
 
-  // Handle BPM change from slider
-  const handleBpmChange = (value: number[]) => {
-    onBpmChange(value[0])
-  }
-
   const adjustBpm = (amount: number) => {
     onBpmChange(clampMetronomeBpm(bpm + amount))
   }
@@ -426,114 +412,47 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     const quarterNote = Math.round(60000 / displayBpm)
 
     return [
-      { name: "Whole note", symbol: "𝅝", duration: quarterNote * 4 },
-      { name: "Dotted half", symbol: "𝅗𝅥.", duration: Math.round(quarterNote * 3) },
-      { name: "Half note", symbol: "𝅗𝅥", duration: quarterNote * 2 },
-      { name: "Dotted quarter", symbol: "♩.", duration: Math.round(quarterNote * 1.5) },
-      { name: "Quarter note", symbol: "♩", duration: quarterNote },
-      { name: "Dotted eighth", symbol: "♪.", duration: Math.round(quarterNote * 0.75) },
-      { name: "Eighth note", symbol: "♪", duration: Math.round(quarterNote / 2) },
-      { name: "Triplet quarter", symbol: "♩𝅭", duration: Math.round((quarterNote * 2) / 3) },
-      { name: "Sixteenth note", symbol: "𝅘𝅥𝅯", duration: Math.round(quarterNote / 4) },
-      { name: "Triplet eighth", symbol: "♪𝅭", duration: Math.round(quarterNote / 3) },
-      { name: "32nd note", symbol: "𝅘𝅥𝅰", duration: Math.round(quarterNote / 8) },
+      { name: "Whole note", duration: quarterNote * 4 },
+      { name: "Dotted half", duration: quarterNote * 3 },
+      { name: "Half note", duration: quarterNote * 2 },
+      { name: "Dotted quarter", duration: Math.round(quarterNote * 1.5) },
+      { name: "Quarter note", duration: quarterNote },
+      { name: "Dotted eighth", duration: Math.round(quarterNote * 0.75) },
+      { name: "Eighth note", duration: Math.round(quarterNote / 2) },
+      { name: "Triplet quarter", duration: Math.round((quarterNote * 2) / 3) },
+      { name: "Sixteenth note", duration: Math.round(quarterNote / 4) },
+      { name: "Triplet eighth", duration: Math.round(quarterNote / 3) },
+      { name: "32nd note", duration: Math.round(quarterNote / 8) },
     ]
   }
 
   const noteDurations = calculateNoteDurations()
 
   return (
-    <div className="w-full">
-      <div className="relative rounded-lg border-2 border-stroke px-4 pt-6 pb-4">
-        {/* Legend chip breaking the top rule — the panel names itself. */}
-        <div className="absolute -top-[10px] left-3 px-2 bg-screen-raised text-sm uppercase tracking-display text-ink text-glow leading-none">
-          Metronome
-        </div>
+    <>
+      <Section title="Metronome" tone="blue">
         <div className="flex flex-col gap-4">
-          {/* Top Row - Metronome On/Off Button and Time Signature */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Button
-              onClick={handleToggleMetronome}
-              variant={isPlaying ? "default" : "outline"}
-              aria-pressed={isPlaying}
-              className="flex-1"
-            >
-              {/* The state word is mandatory: on a monochrome panel a lit
-                  surface alone is ambiguous. */}
-              <span aria-hidden="true">{isPlaying ? "▶\uFE0E" : "■"}</span>
-              <span>{isPlaying ? "Running" : "Stopped"}</span>
-              <span className="sr-only">{isPlaying ? "Turn off" : "Turn on"} metronome</span>
-            </Button>
-
-            <Select value={timeSignature} onValueChange={handleTimeSignatureChange}>
-              <SelectTrigger className="w-24 shrink-0" aria-label="Time signature">
-                <SelectValue placeholder="4/4" />
-              </SelectTrigger>
-              <SelectContent className="min-w-[140px]">
-                <SelectGroup>
-                  <SelectLabel>Common</SelectLabel>
-                  <CustomSelectItem value="2/4">2/4</CustomSelectItem>
-                  <CustomSelectItem value="3/4">3/4</CustomSelectItem>
-                  <CustomSelectItem value="4/4">4/4</CustomSelectItem>
-                </SelectGroup>
-                <SelectGroup>
-                  <SelectLabel>Compound</SelectLabel>
-                  <CustomSelectItem value="6/8">6/8</CustomSelectItem>
-                  <CustomSelectItem value="9/8">9/8</CustomSelectItem>
-                  <CustomSelectItem value="12/8">12/8</CustomSelectItem>
-                </SelectGroup>
-                <SelectGroup>
-                  <SelectLabel>Other</SelectLabel>
-                  <CustomSelectItem value="5/4">5/4</CustomSelectItem>
-                  <CustomSelectItem value="7/8">7/8</CustomSelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Bottom Row - BPM Slider with aligned buttons */}
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => adjustBpm(-1)}
-              className="shrink-0 rounded-sm"
-            >
+          <div className="flex items-center justify-between gap-1">
+            <Button size="icon" onClick={() => adjustBpm(-1)}>
               <span aria-hidden="true">−</span>
               <span className="sr-only">Decrease tempo</span>
             </Button>
-
-            <div className="flex-1 flex items-center">
-              <Slider
-                value={[bpm]}
-                min={MIN_METRONOME_BPM}
-                max={MAX_METRONOME_BPM}
-                step={1}
-                onValueChange={handleBpmChange}
-                aria-label="Tempo in beats per minute"
-              />
-            </div>
-
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => adjustBpm(1)}
-              className="shrink-0 rounded-sm"
-            >
+            <Knob
+              value={bpm}
+              min={MIN_METRONOME_BPM}
+              max={MAX_METRONOME_BPM}
+              onValueChange={onBpmChange}
+              marks={TEMPO_MARKS}
+              tickStep={10}
+              aria-label="Tempo in beats per minute"
+              className="w-48"
+            />
+            <Button size="icon" onClick={() => adjustBpm(1)}>
               <span aria-hidden="true">+</span>
               <span className="sr-only">Increase tempo</span>
             </Button>
           </div>
 
-          {/* The scale under the bargraph, in the micro face. */}
-          <div className="flex justify-between font-micro text-micro tracking-micro text-ink-faint -mt-2">
-            <span>{MIN_METRONOME_BPM}</span>
-            <span>{bpm} BPM</span>
-            <span>{MAX_METRONOME_BPM}</span>
-          </div>
-
-          {/* The measure, one cell per beat. Useful with the volume down and
-              the only way to see where the accents fall in an odd meter. */}
           <BeatIndicator
             beatsPerMeasure={beatsPerMeasure}
             currentBeat={currentBeat}
@@ -541,77 +460,91 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
             isCompoundMeter={isCompoundMeter}
           />
 
-          {/* Law 1: a fault is inverse video plus blink, never a red box. */}
-          {audioError && (
-            <div
-              role="alert"
-              className="w-full bg-fill-bright text-on-fill px-3 py-1 text-sm uppercase tracking-body text-center"
+          <div className="flex gap-3">
+            {/* The label stays put, as on a drum machine: the lamp and
+                aria-pressed carry the state. */}
+            <Button
+              variant="dark"
+              onClick={handleToggleMetronome}
+              aria-pressed={isPlaying}
+              className={cn("flex-1", isPlaying && "key-down")}
             >
-              <span className="blink" aria-hidden="true">
-                {"✳\uFE0E✳\uFE0E "}
+              <span className="lamp" data-lit={isPlaying} aria-hidden="true" />
+              <span>
+                Start / Stop<span className="sr-only"> metronome</span>
               </span>
-              Fault: {audioError}
-            </div>
-          )}
-        </div>
-      </div>
+            </Button>
 
-      {/* Note Calculations Section as an expandable region */}
-      <div className="mt-4 overflow-hidden rounded-lg border-2 border-stroke-dim">
-        {/* The heading wraps the trigger rather than sitting inside it: <button>
-            only accepts phrasing content, so a nested <h2> is invalid markup and
-            loses its heading semantics in the a11y tree. aria-expanded already
-            announces open/closed, so the old sr-only duplicate is gone — it only
-            padded the button's accessible name. */}
+            <Select value={timeSignature} onValueChange={handleTimeSignatureChange}>
+              <SelectTrigger className="w-24 shrink-0" aria-label="Time signature">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TIME_SIGNATURE_GROUPS.map(({ label, signatures }) => (
+                  <SelectGroup key={label}>
+                    <SelectLabel>{label}</SelectLabel>
+                    {signatures.map((signature) => (
+                      <SelectItem key={signature} value={signature}>
+                        {signature}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {audioError && <Fault>{audioError}</Fault>}
+        </div>
+      </Section>
+
+      <section className="md:col-span-2">
+        {/* The heading wraps the button, not the other way round: a <button>
+            only accepts phrasing content, so an <h2> inside it is invalid and
+            loses its heading semantics. */}
         <h2>
           <button
             type="button"
             onClick={handleNotesToggle}
             aria-expanded={isNotesExpanded}
             aria-controls="delay-reverb-table"
-            className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left text-base uppercase tracking-body text-ink hover:text-ink-bright focus:outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:-outline-offset-[3px]"
+            className="key flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-base font-semibold"
           >
-            <span>Delay & Reverb Calculator</span>
-            <span aria-hidden="true">{isNotesExpanded ? "▲" : "▼"}</span>
+            Delay and reverb calculator
+            <svg
+              viewBox="0 0 10 6"
+              aria-hidden="true"
+              className={cn("w-2.5 shrink-0 fill-current", isNotesExpanded && "rotate-180")}
+            >
+              <path d="M0 0h10L5 6z" />
+            </svg>
           </button>
         </h2>
 
-        <div id="delay-reverb-table" hidden={!isNotesExpanded}>
-          <div className="px-4 pb-4">
-            <table className="w-full border-collapse">
-              <thead>
-                {/* Inverse video: the header is the machine labelling its own
-                    output. */}
-                <tr>
-                  <th className="bg-fill text-on-fill text-left text-sm uppercase tracking-body px-2 py-1 w-1/2">
-                    Note
-                  </th>
-                  <th className="bg-fill text-on-fill text-left text-sm uppercase tracking-body px-2 py-1 w-1/2">
-                    Duration
-                  </th>
+        <div id="delay-reverb-table" hidden={!isNotesExpanded} className="pt-4">
+          <table className="w-full border-collapse text-base">
+            <thead>
+              <tr className="border-b-2 border-print text-left">
+                <th className="py-1 pr-2 font-semibold">Note</th>
+                <th className="py-1 text-right font-semibold">Duration</th>
+              </tr>
+            </thead>
+            <tbody>
+              {noteDurations.map((note) => (
+                <tr key={note.name} className="border-b border-plate-shade">
+                  <td className="py-1.5 pr-2">{note.name}</td>
+                  <td className="py-1.5 text-right font-semibold tabular-nums">{note.duration} ms</td>
                 </tr>
-              </thead>
-              <tbody>
-                {noteDurations.map((note, index) => (
-                  <tr key={index} className="border-b-2 border-stroke-dim">
-                    <td className="px-2 py-1 text-sm uppercase tracking-body">{note.name}</td>
-                    <td className="px-2 py-1 text-sm tabular-nums text-ink-bright">
-                      {note.duration} ms
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-4 text-sm uppercase tracking-body text-ink-dim">
-              Delay and reverb times are calculated from the current tempo ({displayBpm} BPM). A quarter note at this tempo
-              equals {Math.round(60000 / displayBpm)} milliseconds.
-              {(displayBpm > MAX_METRONOME_BPM || displayBpm < MIN_METRONOME_BPM) &&
-                ` Metronome playback is limited to ${MIN_METRONOME_BPM}–${MAX_METRONOME_BPM} BPM, but delay calculations remain accurate at any tempo.`}
-            </p>
-          </div>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-3 text-print-soft">
+            Times are for the current tempo, {displayBpm} BPM.
+            {(displayBpm > MAX_METRONOME_BPM || displayBpm < MIN_METRONOME_BPM) &&
+              ` The metronome itself plays ${MIN_METRONOME_BPM} to ${MAX_METRONOME_BPM} BPM.`}
+          </p>
         </div>
-      </div>
-    </div>
+      </section>
+    </>
   )
 }
-

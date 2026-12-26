@@ -1,14 +1,12 @@
 import type * as React from "react"
 
-import { cn } from "@/lib/utils"
 import { accentForBeat } from "@/utils/metronome-timing"
 
 interface BeatIndicatorProps {
   beatsPerMeasure: number
   /**
    * Zero-based index of the beat currently sounding. Negative means nothing is
-   * sounding yet — the gap between pressing start and the first click, which
-   * the metronome reports rather than pre-lighting the downbeat.
+   * sounding yet: the gap between pressing start and the first click.
    */
   currentBeat: number
   isPlaying: boolean
@@ -16,13 +14,9 @@ interface BeatIndicatorProps {
 }
 
 /**
- * The measure, drawn as one cell per beat.
- *
- * Law 1 applies: the meter is carried by brightness and inverse video, never by
- * a second hue. A sounding beat is a solid discharge block; the downbeat is the
- * brightest thing in the row. At rest the accented cells stay legible and the
- * plain ones drop to faint, so the grouping of a compound meter — 6/8 as 3+3 —
- * is readable before the metronome is even running.
+ * The measure as a row of drum machine step keys, one per beat. Cap colours
+ * mark the accents, so the grouping of 6/8 reads before anything plays; the
+ * lamp above the sounding beat lights and its key goes down.
  */
 export const BeatIndicator = ({
   beatsPerMeasure,
@@ -33,31 +27,24 @@ export const BeatIndicator = ({
   const beats = Array.from({ length: Math.max(0, beatsPerMeasure) }, (_, index) => index)
 
   return (
-    <div className="flex flex-col gap-1">
+    <div>
       {/* Hidden from assistive tech on purpose: a live region here would
-          announce a new beat several times a second, which is unusable. The
-          static line below carries the same information once. */}
-      <div data-testid="beat-row" className="flex gap-1" aria-hidden="true">
+          announce a new beat several times a second. The line below says the
+          same once. */}
+      <div data-testid="beat-row" className="flex gap-1.5" aria-hidden="true">
         {beats.map((index) => {
-          const accent = accentForBeat(index, isCompoundMeter)
           const isCurrent = isPlaying && index === currentBeat
-
           return (
-            <div
-              key={index}
-              data-testid="beat-cell"
-              data-accent={accent}
-              data-lit={isCurrent}
-              className={cn(
-                "ac-lamp flex h-8 flex-1 items-center justify-center rounded-sm border-2 text-sm tabular-nums",
-                isCurrent && accent === "primary" && "border-fill-bright bg-fill-bright text-on-fill box-glow",
-                isCurrent && accent !== "primary" && "border-fill bg-fill text-on-fill box-glow",
-                !isCurrent && accent === "primary" && "border-stroke text-ink",
-                !isCurrent && accent === "secondary" && "border-stroke text-ink-dim",
-                !isCurrent && accent === "regular" && "border-stroke-dim text-ink-faint",
-              )}
-            >
-              {index + 1}
+            <div key={index} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+              <span className="lamp" data-lit={isCurrent} />
+              <div
+                data-testid="beat-cell"
+                data-accent={accentForBeat(index, isCompoundMeter)}
+                data-lit={isCurrent}
+                className="step flex h-10 w-full items-center justify-center text-base font-semibold tabular-nums"
+              >
+                {index + 1}
+              </div>
             </div>
           )
         })}

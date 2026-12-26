@@ -1,592 +1,417 @@
 @import "tailwindcss";
 
-/* ===========================================================================
-   Green Console — the only theme.
+/* The Studio Rack theme: a virtual-analog plugin window. A putty faceplate sits
+   between two walnut cheeks under a charcoal header band. Readouts are red LED
+   segments behind a dark lens, pitch is a needle on a backlit dial, and controls
+   are moulded caps lit from the top left.
 
-   Structure, type scale, 4px cell grid, glow tokens and screen simulations are
-   adapted from Amber Console by Diederik, the look of a late-1980s industrial
-   control panel: https://github.com/DutchDiederik/AmberConsole
-
-   Copyright (c) 2026, Diederik - https://diederik.blog. Licensed BSD-3-Clause;
-   the full notice, conditions and disclaimer are retained verbatim in
-   LICENSES/amber-console.BSD-3-Clause.txt.
-
-   The gas is swapped. Amber Console ships two palettes and switches between
-   them with `data-ac-gas` precisely because a panel is one piece of hardware:
-   you change the whole tube, you do not put two gases in it. This panel runs
-   the third one — a P1-style phosphor green, the Pip-Boy ramp — and that is
-   the only departure from the source.
-
-   Its six laws are what every component in this app is styled against:
-     1. One gas, many intensities — hierarchy is brightness, inverse video and
-        blink. There is no second hue: no red for "flat", no amber for "sharp".
-     2. Inverse video is importance — a solid discharge block is the machine
-        talking.
-     3. Everything is a box — 2px rules do the layout, elevation does not exist.
-     4. The character grid rules — spacing snaps to 4px half-cells, leading 1.15.
-     5. Casing is semantic — ALL CAPS is system text, Title Case is a soft key.
-     6. Ornament is typographic — ✳ █ ▼ ▲ and box rules, never an SVG icon.
-   =========================================================================== */
+   Colour is wiring, the way hardware uses it: red is live or the downbeat,
+   green is in tune, and the section bars tell the blocks apart. Text and shape
+   always say the same thing, so nothing depends on seeing the colour. */
 
 :root {
-  /* Surfaces — green-blacks (the unlit phosphor). Solved to the same
-     luminances as the source's warm blacks, at the new hue. */
-  --screen: #000b04;
-  --screen-raised: #001307;
-  --screen-well: #000301;
+  /* Behind the unit */
+  --desk: #1f1c1a;
+  --desk-print: #c4baa9;
 
-  /* The discharge scale: ONE hue, five intensities, hue 140deg at full
-     saturation throughout.
+  /* Faceplate and what is printed on it */
+  --plate: #d9d2c2;
+  --plate-light: #f1ecdf;
+  --plate-shade: #a89f8c;
+  --print: #2a2520;
+  --print-soft: #574e42;
 
-     THE RAMP SITS HIGHER THAN THE AMBER ONE, AND THAT IS THE POINT. The source
-     caps its stops at 10.57:1 because it has to: no fully-saturated colour at
-     hue 24 can exceed L=0.318, so its top stop can only get brighter by
-     whitening. Green has no such ceiling — a saturated hue-140 emitter reaches
-     L=0.72 — so re-solving green to amber's ratios would dim a gas that can
-     plainly go brighter, and would land nowhere near the Pip-Boy. Every stop is
-     re-solved rather than re-tinted (rotating hue at constant lightness
-     silently moves contrast), and --phosphor-100 lands at 15.00:1, within a
-     tenth of the reference greens #18ff6c (14.82) and #00ff41 (14.65).
+  /* Header band, keys on it, menus */
+  --band: #2b2826;
+  --band-light: #47423c;
+  --band-print: #f1ecdf;
 
-     The dim stop is deliberately gated at 4.8:1 rather than the source's 3.42.
-     It is the only stop that carries text below 18px — the micro labels — and
-     3.42 fails WCAG AA for those at every surface. 4.8 clears 4.5 even on
-     --screen-raised, the least favourable of the three. */
-  --phosphor-100: #37ff79; /* hot highlight / focus — 15.00:1 */
-  --phosphor-90: #00e34c; /* primary discharge    — 11.52:1 */
-  --phosphor-70: #00b73d; /* secondary            —  7.47:1 */
-  --phosphor-50: #009130; /* dim / disabled       —  4.85:1 */
-  --phosphor-30: #004d1a; /* trace / ghost        —  1.98:1, decorative */
-  --on-fill: #00250d; /* text on an inverse-video block — 9.52:1 */
+  /* LED readouts */
+  --lens: #190b08;
+  --led: #ff5c3d;
+  --led-off: #35150f;
 
-  /* Bare "r, g, b" triples: every halo is built from the same photons the cell
-     emits, so the glow can never drift off the discharge hue. Leave one behind
-     at the old hue and it puts an amber corona around green text — the one
-     place a mismatch is legible side by side. */
-  --gas-1: 30, 255, 103;
-  --gas-2: 12, 255, 92;
-  --gas-3: 0, 255, 85;
-  --gas-4: 64, 255, 123;
+  /* Meter dial */
+  --dial: #f4e6be;
+  --dial-print: #30271b;
 
-  --ink: var(--phosphor-90);
-  --ink-bright: var(--phosphor-100);
-  --ink-dim: var(--phosphor-70);
-  --ink-faint: var(--phosphor-50);
-  --ink-trace: var(--phosphor-30);
+  /* Wiring colours */
+  --red: #bf3526;
+  --orange: #d9742a;
+  --mustard: #e2b03a;
+  --blue: #2d5f80;
+  --green: #2b7340;
+  --lamp-green: #63d47a;
+  --lamp-off: #57493f;
 
-  /* Inverse video (solid discharge block, dark text) */
-  --fill: var(--phosphor-90);
-  --fill-bright: var(--phosphor-100);
-  /* --phosphor-90 at 12%. Written out because Tailwind's bg-fill/12 falls back
-     to the solid fill where color-mix() is missing, which hid the needle. */
-  --fill-wash: rgba(0, 227, 76, 0.12);
+  --focus: var(--mustard);
 
-  --stroke: var(--phosphor-90);
-  --stroke-dim: var(--phosphor-50);
-
-  /* Plasma is always on here, so the amplified halo lives at the root rather
-     than on the frame. Scoping it to .ac-screen left portaled content — every
-     Radix dropdown and dialog, which mount to <body> — glowing at a different
-     intensity from the panel that opened them. */
-  --glow-text: 0 0 2px rgba(var(--gas-4), 0.75), 0 0 9px rgba(var(--gas-2), 0.4),
-    0 0 26px rgba(var(--gas-3), 0.2), 0 0 56px rgba(var(--gas-3), 0.1);
-  --glow-box: 0 0 11px rgba(var(--gas-1), 0.4), 0 0 34px rgba(var(--gas-2), 0.16),
-    inset 0 0 14px rgba(var(--gas-1), 0.1);
-
-  /* The cell matrix: --ac-mesh-pitch is the cell spacing, --ac-mesh-wire the
-     per-axis alpha of one barrier rib. The alpha is a legibility budget, not a
-     taste setting — two crossed wires at 0.075 lose a mean 5% of what is under
-     them, matching the CRT scanlines they sit beside. */
-  --ac-mesh-pitch: 3px;
-  --ac-mesh-wire: 0.075;
-
-  /* PERSISTENCE. A cell that stops being driven does not go dark on the same
-     frame it stops — it relaxes. Nothing on this panel fades IN: energizing is
-     the drive arriving, which is instant, and only the OFF edge decays.
-
-     These are the source framework's UI caps (250ms for anything a user waits
-     on, 60ms for a control de-energizing), not a decay figure for this
-     phosphor: the tube here is a look rather than a part number, and inventing
-     a spectral tail for it would be inventing a measurement. The caps hold
-     regardless of which tube is fitted, so they are the honest number to
-     spend. */
-  --decay: 90ms;
-  --decay-fast: 60ms;
-  /* Sampled from a relaxation curve: steep at first, then a long tail. */
-  --decay-ease: cubic-bezier(0.1, 0.72, 0.22, 1);
+  /* One light source, top left */
+  --lip: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --recess: inset 0 2px 5px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 @theme {
-  /* Both faces are bitmap. Silkscreen is restricted to micro labels. */
-  --font-terminal: var(--font-vt323), "Courier New", ui-monospace, monospace;
-  --font-micro: var(--font-silkscreen), var(--font-vt323), ui-monospace, monospace;
+  --font-sans: var(--font-barlow), "Arial Narrow", Arial, sans-serif;
+  --font-badge: var(--font-michroma), "Eurostile", "Arial Black", sans-serif;
 
-  /* VT323 is a bitmap face: it needs LARGE sizes and never goes below 18px, so
-     the whole Tailwind ramp is re-pinned to the console's five steps. */
-  --text-micro: 10px; /* Silkscreen only. 2px over the source 8px, for touch. */
-  --text-micro--line-height: 1.2;
-  --text-xs: 18px;
-  --text-xs--line-height: 1.15;
-  --text-sm: 18px;
-  --text-sm--line-height: 1.15;
-  --text-base: 22px;
-  --text-base--line-height: 1.15;
-  --text-lg: 22px;
-  --text-lg--line-height: 1.15;
-  --text-xl: 30px;
-  --text-xl--line-height: 1.1;
-  --text-2xl: 30px;
-  --text-2xl--line-height: 1.1;
-  --text-3xl: 44px;
-  --text-3xl--line-height: 1;
-  --text-4xl: 44px;
-  --text-4xl--line-height: 1;
-  --text-5xl: 56px;
-  --text-5xl--line-height: 1;
-  --text-6xl: 64px;
-  --text-6xl--line-height: 1;
-  --text-7xl: 80px;
-  --text-7xl--line-height: 1;
-
-  --tracking-display: 0.1em;
-  --tracking-body: 0.04em;
-  --tracking-micro: 0.08em;
-
-  /* The discharge ramp, addressable from Tailwind */
-  --color-screen: var(--screen);
-  --color-screen-raised: var(--screen-raised);
-  --color-screen-well: var(--screen-well);
-  --color-ink: var(--ink);
-  --color-ink-bright: var(--ink-bright);
-  --color-ink-dim: var(--ink-dim);
-  --color-ink-faint: var(--ink-faint);
-  --color-ink-trace: var(--ink-trace);
-  --color-fill: var(--fill);
-  --color-fill-bright: var(--fill-bright);
-  --color-fill-wash: var(--fill-wash);
-  --color-on-fill: var(--on-fill);
-  --color-stroke: var(--stroke);
-  --color-stroke-dim: var(--stroke-dim);
-
-  /* The shadcn contract, mapped onto the same ramp so every UI primitive
-     inherits the panel without being restyled one by one. */
-  --color-background: var(--screen);
-  --color-foreground: var(--ink);
-  --color-card: var(--screen-raised);
-  --color-card-foreground: var(--ink);
-  --color-popover: var(--screen-raised);
-  --color-popover-foreground: var(--ink);
-  --color-primary: var(--fill);
-  --color-primary-foreground: var(--on-fill);
-  --color-secondary: var(--screen-well);
-  --color-secondary-foreground: var(--ink);
-  --color-muted: var(--screen-well);
-  --color-muted-foreground: var(--ink-dim);
-  --color-accent: var(--screen-raised);
-  --color-accent-foreground: var(--ink-bright);
-  /* Law 1: there is no red. Alarm is inverse video plus blink. */
-  --color-destructive: var(--fill);
-  --color-destructive-foreground: var(--on-fill);
-  --color-border: var(--stroke);
-  --color-input: var(--stroke-dim);
-  --color-ring: var(--ink-dim);
-
-  /* Panels and pads at 8px, inputs and chips at 4px. CRT-rounded, not pill. */
-  --radius-sm: 4px;
-  --radius-md: 4px;
-  --radius-lg: 8px;
-  --radius-xl: 8px;
+  --color-desk: var(--desk);
+  --color-desk-print: var(--desk-print);
+  --color-plate: var(--plate);
+  --color-plate-light: var(--plate-light);
+  --color-plate-shade: var(--plate-shade);
+  --color-print: var(--print);
+  --color-print-soft: var(--print-soft);
+  --color-band: var(--band);
+  --color-band-light: var(--band-light);
+  --color-band-print: var(--band-print);
+  --color-lens: var(--lens);
+  --color-led: var(--led);
+  --color-led-off: var(--led-off);
+  --color-dial: var(--dial);
+  --color-dial-print: var(--dial-print);
+  --color-panel-red: var(--red);
+  --color-panel-orange: var(--orange);
+  --color-panel-mustard: var(--mustard);
+  --color-panel-blue: var(--blue);
+  --color-panel-green: var(--green);
 }
 
 @layer base {
-  /* Every stroke is the discharge hue — borders carry the layout here, so they
-     default to the ramp rather than to currentColor. Width is always set at the
-     call site as border-2: there are no hairlines on this panel. */
-  * {
-    border-color: var(--color-border);
-  }
-
   html {
-    background: var(--screen);
+    background: var(--desk);
   }
 
   body {
-    background: var(--screen);
-    color: var(--ink);
-    font-family: var(--font-terminal);
-    font-size: var(--text-base);
-    line-height: 1.15;
-    letter-spacing: var(--tracking-body);
-    /* Antialiasing softens the bitmap grid and kills the effect. Keep this. */
-    -webkit-font-smoothing: none;
-    /* The terminal face has one weight; weight carries no meaning. Blocking
-       synthesis makes every font-bold in the UI kit a no-op instead of a
-       smeared fake bold. */
-    font-synthesis: none;
+    min-height: 100vh;
+    min-height: 100svh;
+    background: radial-gradient(120% 80% at 50% 0%, #3a3530 0%, var(--desk) 70%) no-repeat var(--desk);
+    color: var(--desk-print);
+    font-family: var(--font-sans);
+    font-weight: 500;
+    line-height: 1.4;
   }
 
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-weight: 400;
-    text-transform: uppercase;
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
   }
 
   ::selection {
-    background: var(--fill);
-    color: var(--on-fill);
-  }
-
-  /* The shared focus ring — dashed, because a solid ring reads as a fill. */
-  :focus-visible {
-    outline: 2px dashed var(--ink-dim);
-    outline-offset: 3px;
+    background: var(--mustard);
+    color: var(--print);
   }
 }
-
-/* --- Discharge utilities --------------------------------------------------
-   Glow is the signal of energization: apply it to live values and lit controls,
-   never to dim or disabled ones. */
-
-@utility text-glow {
-  text-shadow: var(--glow-text);
-}
-
-@utility text-glow-none {
-  text-shadow: none;
-}
-
-@utility box-glow {
-  box-shadow: var(--glow-box);
-}
-
-/* A lamp: anything whose lit state is a discharge rather than a style — soft
-   keys, tabs, the tap pad, the status strip, a beat cell.
-
-   The asymmetry is the whole point and it is why this cannot be a Tailwind
-   `transition-*` class: the base rule owns the decay, and every selector that
-   means "currently driven" zeroes the duration. Becoming lit therefore snaps
-   (the lit rule is the one in effect), and going dark relaxes on the tail (the
-   base rule is). Hover and :active count as driven for the same reason a finger
-   on a key counts as drive.
-
-   Not gated behind prefers-reduced-motion: nothing here moves or changes size.
-   A 90ms colour relaxation is below the threshold at which a transition reads
-   as animation at all, and removing it would only make the panel snap harder. */
-@layer components {
-  .ac-lamp {
-    transition-property: background-color, border-color, color, box-shadow;
-    transition-duration: var(--decay);
-    transition-timing-function: var(--decay-ease);
-  }
-
-  .ac-lamp:hover,
-  .ac-lamp:active,
-  .ac-lamp[data-lit="true"],
-  .ac-lamp[aria-pressed="true"],
-  .ac-lamp[aria-selected="true"],
-  .ac-lamp[aria-expanded="true"] {
-    transition-duration: 0s;
-  }
-
-  /* A control that has just been switched off is not decaying, it is dead:
-     de-energized structure goes on the short cap. */
-  .ac-lamp:disabled {
-    transition-duration: var(--decay-fast);
-  }
-}
-
-/* Hard on/off — a plasma panel has no in-between frames. */
-@keyframes ac-blink {
-  0%,
-  54% {
-    opacity: 1;
-  }
-  55%,
-  100% {
-    opacity: 0.1;
-  }
-}
-
-@utility blink {
-  animation: ac-blink 1.1s steps(1) infinite;
-}
-
-/* --- The screen ------------------------------------------------------------
-   Three simulations in one fixed layer (.ac-glass, z-index 200), stacked
-   deliberately within it:
-
-     1  .ac-bloom          plasma bleed
-     2  .ac-retrace        CRT retrace band
-     3  .ac-mesh           plasma cell mesh
-     4  .ac-scanlines      CRT scanline texture
-     5  .ac-glass::after   vignette
-
-   The mesh sits ABOVE the bleed, which is upside down physically — but the
-   bleed is a viewport-sized backdrop-filter, and anything inside its backdrop
-   drags a full-screen re-blur along on every frame it moves. Above it, the mesh
-   is compositor-only and stays sharp. */
 
 @layer components {
-  .ac-screen {
-    display: flex;
-    flex-direction: column;
-    /* SMALL viewport height: 100vh overflows once a phone's URL bar shows, and
-       100dvh re-resolves on every scroll, reflowing the frame on every slide. */
-    min-height: 100vh;
-    min-height: 100svh;
-  }
+  /* --- The case ----------------------------------------------------------- */
 
-  /* THE GLASS.
-
-     Fixed to the viewport and above every portal, which is the whole point:
-     Radix mounts dropdowns and dialogs to <body>, outside the frame, so an
-     overlay scoped to .ac-screen stopped at their edge and they rendered flat
-     against a panel that was visibly behind glass. A screen simulation that
-     stops at the edge of a dropdown is not simulating a screen.
-
-     Fixed rather than absolute is also the cheaper and more accurate of the
-     two: the glass is exactly one viewport, never the full scroll height, and
-     it holds still while the image behind it moves.
-
-     z-index clears Radix content (50) and the toast viewport (100). */
-  .ac-glass {
-    position: fixed;
-    inset: 0;
-    z-index: 200;
-    pointer-events: none;
-  }
-
-  /* Plasma bleed — the soft halo the front glass puts over the whole panel,
-     breathing on a 9s mains cycle. */
-  .ac-bloom {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    /* No -webkit- copy: the build adds it. Written by hand after this line, it
-       made the minifier drop this one, and only Safari drew the bleed. */
-    backdrop-filter: blur(3.5px) brightness(1.22) saturate(1.08);
-    mix-blend-mode: screen;
-    opacity: 0.34;
-    mask-image: radial-gradient(125% 125% at 50% 48%, #000 50%, rgba(0, 0, 0, 0.4) 100%);
-    -webkit-mask-image: radial-gradient(125% 125% at 50% 48%, #000 50%, rgba(0, 0, 0, 0.4) 100%);
-    animation: ac-bloom-breathe 9s ease-in-out infinite;
-  }
-
-  /* Scanline texture, drifting one cell per 11s with a faint mains flicker.
-
-     The drift is a transform on an over-tall layer, NOT an animated
-     background-position. Both look identical; background-position repaints the
-     full viewport every frame while transform stays on the compositor. Measured
-     over six seconds of idle: the background-position version was the single
-     most expensive thing on the panel, ~4x the cost of the plasma bleed it was
-     sitting next to. The extra 3px of height is exactly one cell pitch, so the
-     layer can travel a whole cell without exposing its top edge. */
-  .ac-scanlines {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: -3px;
-    height: calc(100% + 3px);
-    z-index: 4;
-    pointer-events: none;
-    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.15) 0 1px, transparent 1px 3px);
-    animation: ac-crt-drift 11s linear infinite, ac-crt-hum 5.5s ease-in-out infinite;
-  }
-
-  /* The vignette is static and must not travel with the scanlines. */
-  .ac-glass::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 5;
-    pointer-events: none;
-    background: radial-gradient(135% 125% at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.34) 100%);
-  }
-
-  /* The screen door: a cell lights at the crossing of a row and a column wire,
-     boxed in by ribs that emit nothing. The ribs are pure black so they vanish
-     over the unlit panel and only occlude where the gas is actually lit. */
-  .ac-mesh {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    pointer-events: none;
+  /* Walnut shows only at the sides: the band and plate cover the rest. */
+  .unit {
+    padding-inline: 10px;
+    border-radius: 8px;
     background:
-      repeating-linear-gradient(
-        0deg,
-        rgba(0, 0, 0, var(--ac-mesh-wire)) 0 1px,
-        transparent 1px var(--ac-mesh-pitch)
-      ),
-      repeating-linear-gradient(
-        90deg,
-        rgba(0, 0, 0, var(--ac-mesh-wire)) 0 1px,
-        transparent 1px var(--ac-mesh-pitch)
-      );
-    /* Two detuned cycles: 0.29 and 0.37 are coprime, so the pair does not repeat
-       for 10.7s and the panel never finds a beat and starts throbbing. */
-    animation: ac-mesh-buzz 0.29s steps(1, end) infinite, ac-mesh-hum 0.37s ease-in-out infinite;
+      linear-gradient(180deg, rgba(255, 214, 160, 0.18), transparent 12%, transparent 88%, rgba(0, 0, 0, 0.4)),
+      repeating-linear-gradient(91deg, rgba(20, 8, 0, 0.3) 0 1px, transparent 1px 3px, rgba(255, 190, 120, 0.07) 3px 5px, transparent 5px 8px),
+      linear-gradient(90deg, #4b2c19, #7a4c2b 50%, #4b2c19);
+    box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.75), 0 2px 0 rgba(0, 0, 0, 0.5);
   }
 
-  /* The retrace band sweeping the tube every 13s. */
-  .ac-retrace {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 26%;
-    z-index: 2;
-    pointer-events: none;
-    mix-blend-mode: screen;
-    opacity: 0.32;
-    background: linear-gradient(
-      180deg,
-      transparent 0%,
-      rgba(var(--gas-1), 0.028) 50%,
-      rgba(var(--gas-4), 0.05) 66%,
-      transparent 100%
-    );
-    animation: ac-retrace 13s linear infinite;
+  .band {
+    background: linear-gradient(180deg, var(--band-light), var(--band) 55%);
+    color: var(--band-print);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  .stripes {
+    height: 9px;
+    background: linear-gradient(180deg, var(--red) 0 3px, var(--orange) 3px 6px, var(--mustard) 6px);
+  }
+
+  .plate {
+    --focus: var(--blue);
+    background: linear-gradient(180deg, #e4decf, var(--plate) 40%, #cbc3b1);
+    color: var(--print);
+    box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.4), inset -1px 0 0 rgba(0, 0, 0, 0.18);
+  }
+
+  .screw {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background:
+      linear-gradient(35deg, transparent 43%, rgba(0, 0, 0, 0.75) 43% 57%, transparent 57%),
+      radial-gradient(circle at 35% 30%, #f3efe6, #9a9284 60%, #6b6458);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+  }
+
+  /* --- Windows ------------------------------------------------------------ */
+
+  .lens {
+    border-radius: 6px;
+    background:
+      linear-gradient(165deg, rgba(255, 255, 255, 0.09), transparent 38%),
+      var(--lens);
+    color: var(--led);
+    box-shadow: var(--recess);
+  }
+
+  .segments-lit {
+    fill: var(--led);
+    filter: drop-shadow(0 0 5px rgba(255, 92, 61, 0.55));
+  }
+
+  .segments-off {
+    fill: var(--led-off);
+  }
+
+  /* The bulb behind the dial comes up when there is a note to read. */
+  .dial {
+    border-radius: 4px;
+    background: radial-gradient(90% 110% at 50% 100%, #fff3cf, var(--dial) 55%, #d9c492);
+    box-shadow: inset 0 0 14px rgba(90, 60, 10, 0.45), inset 0 2px 4px rgba(0, 0, 0, 0.45);
+    filter: brightness(0.86) saturate(0.8);
+  }
+
+  .dial[data-lit="true"] {
+    filter: none;
+  }
+
+  /* --- Lamps -------------------------------------------------------------- */
+
+  .lamp {
+    --lamp: var(--led);
+    display: inline-block;
+    flex-shrink: 0;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 45%), var(--lamp-off);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+  }
+
+  .lamp[data-tone="green"] {
+    --lamp: var(--lamp-green);
+  }
+
+  .lamp[data-lit="true"] {
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85), transparent 45%), var(--lamp);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45), 0 0 10px 1px var(--lamp);
+  }
+
+  .lamp-blink {
+    animation: lamp-blink 1s steps(1) infinite;
+  }
+
+  /* --- Moulded controls --------------------------------------------------- */
+
+  .key {
+    border: 1px solid rgba(40, 32, 22, 0.65);
+    border-radius: 5px;
+    background: linear-gradient(180deg, var(--plate-light), #cdc5b3);
+    color: var(--print);
+    box-shadow: var(--lip), 0 3px 0 #8b816f, 0 5px 6px rgba(0, 0, 0, 0.3);
+  }
+
+  .key-dark {
+    border-color: #000;
+    background: linear-gradient(180deg, #5b554e, #37332f);
+    color: var(--band-print);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 0 #151311, 0 5px 6px rgba(0, 0, 0, 0.4);
+  }
+
+  .key:active,
+  .key-down {
+    transform: translateY(2px);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(0, 0, 0, 0.4);
+  }
+
+  .key:disabled {
+    opacity: 0.5;
+  }
+
+  .pad {
+    border-radius: 10px;
+    border: 2px solid #100e0d;
+    background: radial-gradient(120% 140% at 50% 0%, #57514b, #312d2a 70%);
+    color: var(--band-print);
+    box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.18), inset 0 -6px 12px rgba(0, 0, 0, 0.45), 0 4px 8px rgba(0, 0, 0, 0.35);
+  }
+
+  .pad[data-lit="true"] {
+    background: radial-gradient(90% 120% at 50% 50%, #ffb27a, var(--orange) 75%);
+    color: var(--print);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 22px rgba(217, 116, 42, 0.7);
+  }
+
+  .step {
+    border: 1px solid rgba(40, 32, 22, 0.7);
+    border-radius: 4px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(0, 0, 0, 0.12)), var(--cap);
+    box-shadow: var(--lip), 0 3px 0 rgba(40, 32, 22, 0.55);
+  }
+
+  .step[data-accent="primary"] {
+    --cap: var(--red);
+    color: var(--band-print);
+  }
+
+  .step[data-accent="secondary"] {
+    --cap: var(--orange);
+    color: var(--print);
+  }
+
+  .step[data-accent="regular"] {
+    --cap: var(--plate-light);
+    color: var(--print);
+  }
+
+  .step[data-lit="true"] {
+    transform: translateY(2px);
+    box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(40, 32, 22, 0.55);
+  }
+
+  /* The shadow stays with the panel; only the cap turns. */
+  .knob {
+    background: #14120f;
+    box-shadow: 0 0 0 2px #14120f, 0 8px 12px rgba(0, 0, 0, 0.45);
+  }
+
+  .knob-cap {
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, #4a453f 0 53%, #23201d 54% 56%, transparent 57%),
+      repeating-conic-gradient(#24211e 0 5deg, #3f3a35 5deg 10deg);
+  }
+
+  .switch-slot {
+    border-radius: 5px;
+    background: #1a1715;
+    box-shadow: var(--recess);
+  }
+
+  .switch-cap {
+    border-radius: 3px;
+    background:
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 4px),
+      linear-gradient(180deg, #fbf8f0, #aaa190);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(0, 0, 0, 0.6);
+  }
+
+  .text-link {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .text-link:hover {
+    text-decoration-thickness: 2px;
   }
 }
 
-@keyframes ac-bloom-breathe {
-  0%,
-  100% {
-    opacity: 0.31;
+@media (min-width: 640px) {
+  .unit {
+    padding-inline: 24px;
   }
+}
+
+@keyframes lamp-blink {
   50% {
-    opacity: 0.37;
+    background: var(--lamp-off);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
   }
 }
 
-@keyframes ac-crt-drift {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(0, 3px, 0);
-  }
-}
-
-@keyframes ac-crt-hum {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  31% {
-    opacity: 0.965;
-  }
-  32% {
-    opacity: 1;
-  }
-  68% {
-    opacity: 0.985;
-  }
-}
-
-/* Sub-pixel vibration held and jumped, never interpolated: a wire that eases
-   between two places is a wobble, which is a much worse effect than this one. */
-@keyframes ac-mesh-buzz {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  14% {
-    transform: translate3d(0.28px, -0.16px, 0);
-  }
-  28% {
-    transform: translate3d(-0.19px, 0.31px, 0);
-  }
-  43% {
-    transform: translate3d(0.33px, 0.22px, 0);
-  }
-  57% {
-    transform: translate3d(-0.3px, -0.27px, 0);
-  }
-  71% {
-    transform: translate3d(0.15px, 0.34px, 0);
-  }
-  86% {
-    transform: translate3d(-0.34px, 0.11px, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes ac-mesh-hum {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.982;
-  }
-}
-
-@keyframes ac-retrace {
-  0% {
-    transform: translateY(-110%);
-  }
-  100% {
-    transform: translateY(500%);
-  }
-}
-
-/* The textures stay — they are the panel, and they are static. Only the motion
-   goes, and the retrace band goes with it: a sweep that cannot sweep is a
-   stationary bright stripe across the screen. */
 @media (prefers-reduced-motion: reduce) {
-  .ac-bloom,
-  .ac-scanlines,
-  .ac-mesh,
-  .blink {
+  .lamp-blink {
     animation: none;
   }
-
-  .ac-retrace {
-    display: none;
-  }
 }
 
-/* This whole design is a colour trick, so high-contrast mode needs a real
-   fallback rather than a broken one: drop the simulations, restate the borders
-   that carry the layout, and keep inverse video — "the machine is speaking" is
-   information, not decoration. */
+/* Windows High Contrast erases backgrounds and shadows, and most of the panel
+   is background. The palette is restated in system colours, the moulding is
+   dropped, and borders take over the job of showing where controls are. */
 @media (forced-colors: active) {
-  /* The ramp in system colours, which forced colours leave alone. Any other
-     background is erased, and with it the needle, the switch thumbs, the lit
-     beat and the selected tab, which are nothing but background. */
   :root {
-    --screen: Canvas;
-    --screen-raised: Canvas;
-    --screen-well: Canvas;
-    --phosphor-100: CanvasText;
-    --phosphor-90: CanvasText;
-    --phosphor-70: CanvasText;
-    --phosphor-50: CanvasText;
-    --phosphor-30: GrayText;
-    --fill: Highlight;
-    --fill-bright: Highlight;
-    --fill-wash: Canvas;
-    --on-fill: HighlightText;
-    --glow-text: none;
-    --glow-box: none;
+    --desk: Canvas;
+    --desk-print: CanvasText;
+    --plate: Canvas;
+    --plate-light: Canvas;
+    --plate-shade: CanvasText;
+    --print: CanvasText;
+    --print-soft: CanvasText;
+    --band: Canvas;
+    --band-light: Canvas;
+    --band-print: CanvasText;
+    --lens: Canvas;
+    --led: CanvasText;
+    --led-off: Canvas;
+    --dial: Canvas;
+    --dial-print: CanvasText;
+    --red: CanvasText;
+    --orange: CanvasText;
+    --mustard: CanvasText;
+    --blue: CanvasText;
+    --green: Highlight;
+    --lamp-green: Highlight;
+    --lamp-off: Canvas;
+    --focus: Highlight;
   }
 
-  /* System colours are already in place, so nothing is left to force. Turning
-     it off stops the browser painting a Canvas plate behind inverse text. */
   body {
     forced-color-adjust: none;
   }
 
-  .ac-glass {
+  body,
+  .unit,
+  .band,
+  .plate,
+  .lens,
+  .dial,
+  .key,
+  .pad,
+  .step,
+  .knob,
+  .knob-cap,
+  .switch-slot {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    filter: none;
+  }
+
+  .unit,
+  .lens,
+  .dial,
+  .key,
+  .pad,
+  .step,
+  .knob-cap,
+  .switch-slot {
+    border: 2px solid CanvasText;
+  }
+
+  .segments-lit {
+    filter: none;
+  }
+
+  .screw {
     display: none;
   }
 
-  :focus-visible {
-    outline-color: CanvasText;
+  .switch-cap {
+    background: CanvasText;
+  }
+
+  .lamp,
+  .lamp[data-lit="true"] {
+    box-shadow: 0 0 0 2px CanvasText;
+  }
+
+  .lamp[data-lit="true"],
+  .key-down,
+  .pad[data-lit="true"],
+  .step[data-lit="true"] {
+    background: Highlight;
+    color: HighlightText;
   }
 }

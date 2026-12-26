@@ -1,117 +1,119 @@
-import { cn } from "@/lib/utils"
 import { IN_TUNE_CENTS, METER_RANGE_CENTS } from "@/utils/note-utils"
+
+// The dial, in SVG units. The needle turns on a pivot below the window.
+const WIDTH = 340
+const HEIGHT = 186
+const PIVOT = { x: WIDTH / 2, y: 206 }
+const SCALE_RADIUS = 150
+/** Needle travel either side of centre, in degrees. */
+const SWEEP = 45
+
+/** One cent-to-degree mapping for the needle, the zone and the scale. */
+const angleOf = (cents: number) => (cents / METER_RANGE_CENTS) * SWEEP
+
+const pointAt = (cents: number, radius: number) => {
+  const radians = (angleOf(cents) * Math.PI) / 180
+  return { x: PIVOT.x + Math.sin(radians) * radius, y: PIVOT.y - Math.cos(radians) * radius }
+}
+
+const arc = (from: number, to: number, radius: number) => {
+  const [start, end] = [pointAt(from, radius), pointAt(to, radius)]
+  return `M ${start.x.toFixed(3)} ${start.y.toFixed(3)} A ${radius} ${radius} 0 0 1 ${end.x.toFixed(3)} ${end.y.toFixed(3)}`
+}
+
+const TICKS = Array.from({ length: 21 }, (_, index) => -METER_RANGE_CENTS + index * 5)
+const LABELS = [-50, -30, -10, 10, 30, 50]
+
+const LAMPS = [
+  { status: "flat", label: "Flat", tone: "red" },
+  { status: "in-tune", label: "In tune", tone: "green" },
+  { status: "sharp", label: "Sharp", tone: "red" },
+] as const
 
 interface TuningIndicatorProps {
   cents: number
+  /** Null when nothing is heard. */
   tuningStatus: "flat" | "sharp" | "in-tune" | null
-  signalDetected: boolean
 }
 
-export function TuningIndicator({ cents, tuningStatus, signalDetected }: TuningIndicatorProps) {
-  // Only require signal detection, not note locking
-  const showActiveIndicator = signalDetected && tuningStatus !== null
-  const isInTune = signalDetected && tuningStatus === "in-tune"
-
-  // Law 1: one gas, many intensities. In tune is the brightest thing on the
-  // panel and the only lit fill; off-pitch is the same hue, dimmer and unlit.
-  //
-  // The idle needle sits at --ink-faint rather than --ink-trace. Trace measures
-  // 1.98:1, under the 3:1 floor for non-text UI, and this is the reading at
-  // rest rather than ornament — the same reason the source framework parks an
-  // OFF toggle thumb at faint too.
-  const needleClasses = isInTune
-    ? "bg-fill-bright box-glow"
-    : showActiveIndicator
-      ? "bg-ink-dim"
-      : "bg-ink-faint"
-
-  // One cent-to-percent mapping, shared by the needle, the zone and the scale
-  // labels, so all three agree. There used to be a 1.1 multiplier here with no
-  // matching adjustment anywhere else, which put the far edges at ±45.5 cents
-  // while the labels claimed ±50, and widened the drawn zone to ±9.09 cents
-  // against a classifier that calls ±5 in tune. Between 5 and 9 cents the
-  // needle sat inside the lit target while the panel read "sharp".
-  const percentPerCent = 50 / METER_RANGE_CENTS
+/**
+ * The needle meter. Hidden from assistive tech, because the readout beside it
+ * says the cents and the status in text.
+ */
+export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
+  const isReading = tuningStatus !== null
   const clampedCents = Math.min(Math.max(cents, -METER_RANGE_CENTS), METER_RANGE_CENTS)
-  const needleOffset = showActiveIndicator ? 50 + clampedCents * percentPerCent : 50
-  const zoneHalfWidth = IN_TUNE_CENTS * percentPerCent
+  const needleAngle = isReading ? angleOf(clampedCents) : 0
 
   return (
-    <div className="flex flex-col items-center w-full mb-6">
-      <div className="relative w-full h-16 border-2 border-stroke-dim rounded-sm bg-screen-well overflow-hidden">
-        {/* Centre rule — the target the needle is read against. */}
-        <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-stroke-dim" />
-
-        {/* The in-tune zone. Lit only once the note is actually inside it — but
-            legible before that, because while you are still approaching it this
-            is the target you are aiming the needle at.
-
-            Geometry is inline rather than a Tailwind class because it is not a
-            style choice: it is IN_TUNE_CENTS expressed in percent, and the
-            needle crossing this edge has to be the same instant the status flips
-            to "in tune". A literal class here is what let the two drift apart. */}
-        <div
-          data-testid="in-tune-zone"
-          className={cn(
-            "absolute inset-y-0 border-x-2",
-            isInTune ? "border-fill bg-fill-wash" : "border-ink-faint",
-          )}
-          style={{ left: `${50 - zoneHalfWidth}%`, width: `${zoneHalfWidth * 2}%` }}
-        />
-
-        {/* Indicator needle. The step is instant — a redrawn screen has no
-            in-between frames — but the travel is eased so the reading stays
-            readable while the pitch moves. Only `left` is inline, because only
-            `left` is dynamic; keeping the transition in classes leaves it
-            subject to the reduced-motion rules. */}
-        <div
-          data-testid="needle"
-          className={cn(
-            "absolute inset-y-2 w-1 -translate-x-1/2 transition-[left] duration-150 ease-in-out motion-reduce:transition-none",
-            needleClasses,
-          )}
-          style={{ left: `${needleOffset}%` }}
-        />
-
-        {/* Scale marks, in the micro face — bit labels, not body text. Read
-            from the same constant as the needle, so they cannot claim a range
-            the meter does not actually draw. */}
-        <div className="absolute inset-x-2 bottom-1 flex justify-between font-micro text-micro tracking-micro text-ink-faint">
-          <span>-{METER_RANGE_CENTS}</span>
-          <span>0</span>
-          <span>+{METER_RANGE_CENTS}</span>
-        </div>
+    <div className="rounded-md bg-band p-2.5 shadow-md" aria-hidden="true">
+      <div className="dial overflow-hidden text-dial-print" data-lit={isReading}>
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full">
+          <path
+            data-testid="in-tune-zone"
+            d={arc(-IN_TUNE_CENTS, IN_TUNE_CENTS, SCALE_RADIUS + 5)}
+            fill="none"
+            strokeWidth={10}
+            className="stroke-panel-green"
+          />
+          <path
+            d={arc(-METER_RANGE_CENTS, METER_RANGE_CENTS, SCALE_RADIUS)}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+          />
+          {TICKS.map((at) => {
+            const isMajor = at % 10 === 0
+            return (
+              <line
+                key={at}
+                x1={PIVOT.x}
+                x2={PIVOT.x}
+                y1={PIVOT.y - SCALE_RADIUS}
+                y2={PIVOT.y - SCALE_RADIUS - (isMajor ? 11 : 6)}
+                stroke="currentColor"
+                strokeWidth={isMajor ? 2 : 1.2}
+                transform={`rotate(${angleOf(at)} ${PIVOT.x} ${PIVOT.y})`}
+              />
+            )
+          })}
+          {LABELS.map((at) => {
+            const { x, y } = pointAt(at, SCALE_RADIUS + 23)
+            return (
+              <text key={at} x={x} y={y + 4} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">
+                {Math.abs(at)}
+              </text>
+            )
+          })}
+          <text x={52} y={140} textAnchor="middle" fontSize={26} fontWeight={600} fill="currentColor">
+            −
+          </text>
+          <text x={WIDTH - 52} y={140} textAnchor="middle" fontSize={26} fontWeight={600} fill="currentColor">
+            +
+          </text>
+          <text x={WIDTH - 14} y={HEIGHT - 12} textAnchor="end" fontSize={14} fontWeight={600} fill="currentColor">
+            Cents
+          </text>
+          <line
+            data-testid="needle"
+            x1={PIVOT.x}
+            x2={PIVOT.x}
+            y1={PIVOT.y}
+            y2={PIVOT.y - SCALE_RADIUS - 14}
+            strokeWidth={2.5}
+            className="stroke-panel-red transition-transform duration-150 ease-out motion-reduce:transition-none"
+            style={{ transform: `rotate(${needleAngle}deg)`, transformOrigin: `${PIVOT.x}px ${PIVOT.y}px` }}
+          />
+          <circle cx={PIVOT.x} cy={PIVOT.y} r={34} className="fill-band" />
+        </svg>
       </div>
-
-      {/* The machine's voice. Inverse video when the note is in tune, a ruled
-          line when it is only reporting. */}
-      <div
-        className={cn(
-          "ac-lamp w-full mt-2 px-3 py-1 text-sm uppercase tracking-body text-center tabular-nums",
-          isInTune
-            ? "bg-fill text-on-fill box-glow"
-            : "border-y-2 border-stroke-dim text-ink",
-        )}
-        data-lit={isInTune}
-        role="status"
-        aria-live="polite"
-      >
-        {signalDetected && tuningStatus === "flat" && (
-          <span>
-            <span aria-hidden="true">▲</span> Status:Tune Up
+      <div className="flex justify-between px-2 pt-2.5 pb-0.5 text-base font-semibold text-band-print">
+        {LAMPS.map(({ status, label, tone }) => (
+          <span key={status} className="flex items-center gap-2.5">
+            <span className="lamp" data-tone={tone} data-lit={tuningStatus === status} />
+            {label}
           </span>
-        )}
-        {signalDetected && tuningStatus === "sharp" && (
-          <span>
-            <span aria-hidden="true">▼</span> Status:Tune Down
-          </span>
-        )}
-        {isInTune && (
-          <span>
-            <span aria-hidden="true">{"✳\uFE0E"}</span> Status:In Tune <span aria-hidden="true">{"✳\uFE0E"}</span>
-          </span>
-        )}
-        {(!signalDetected || tuningStatus === null) && <span>Status:Awaiting Signal</span>}
+        ))}
       </div>
     </div>
   )

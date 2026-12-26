@@ -1,22 +1,21 @@
 ---
-import ConsoleLayout from "../layouts/console-layout.astro"
+import { Unit } from "@/components/unit"
+import PageLayout from "../layouts/page-layout.astro"
 
 // Linked from the panel's footer but kept out of search and the sitemap. Every
 // line is a claim about what the app does: change it, and the date, if the app
 // starts saving, sending or measuring anything.
 const EFFECTIVE = { iso: "2026-12-24", text: "December 24, 2026" }
 
-const LINK =
-  "underline underline-offset-4 text-ink-bright hover:no-underline focus:outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:outline-offset-[3px]"
-const HEADING = "mt-8 mb-2 text-xl tracking-body text-ink-bright text-glow"
+const HEADING = "mt-7 mb-1.5 text-xl font-semibold"
 ---
 
-<ConsoleLayout title="Privacy policy - TempoTuner">
+<PageLayout title="Privacy policy - TempoTuner">
   <meta slot="head" name="robots" content="noindex" />
-  <main class="flex-1 p-5 sm:p-6">
-    <div class="mx-auto w-full max-w-[36em]">
-      <h1 class="text-3xl text-ink-bright text-glow">Privacy policy</h1>
-      <p class="mt-3 text-sm text-ink-dim">
+  <main class="mx-auto w-full max-w-2xl px-2 py-4 sm:px-6 sm:py-10">
+    <Unit badge="TempoTuner">
+      <h1 class="text-3xl font-semibold">Privacy policy</h1>
+      <p class="mt-1 text-print-soft">
         Effective <time datetime={EFFECTIVE.iso}>{EFFECTIVE.text}</time>
       </p>
 
@@ -34,19 +33,19 @@ const HEADING = "mt-8 mb-2 text-xl tracking-body text-ink-bright text-glow"
       <p class="mt-3">
         Cloudflare hosts the app. Like any web host, it handles your IP address, browser type and the pages you ask for,
         to deliver the app and keep it secure. It may also measure visits and page speed, and we only see totals. See{" "}
-        <a class={LINK} href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.
+        <a class="text-link font-semibold" href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.
       </p>
       <p class="mt-3">We do not sell or share information about you, and we do not track you across other sites.</p>
 
       <h2 class={HEADING}>Questions</h2>
       <p>
         Four Pixels LLC runs TempoTuner. Ask us anything through{" "}
-        <a class={LINK} href="https://fourpixels.xyz/#contact">our contact form</a>.
+        <a class="text-link font-semibold" href="https://fourpixels.xyz/#contact">our contact form</a>.
       </p>
 
-      <p class="mt-10">
-        <a class={LINK} href="/">Back to TempoTuner</a>
+      <p class="mt-8">
+        <a class="text-link font-semibold" href="/">Back to TempoTuner</a>
       </p>
-    </div>
+    </Unit>
   </main>
-</ConsoleLayout>
+</PageLayout>

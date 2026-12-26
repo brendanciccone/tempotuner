@@ -17,9 +17,7 @@ afterEach(() => {
 })
 
 const getBpm = (): string => {
-  const readout = screen.getByText("Beats Per Minute").parentElement
-  if (!readout) throw new Error("BPM readout not found")
-  const value = readout.querySelector(".tabular-nums")
+  const value = screen.getByTestId("bpm-readout").querySelector(".sr-only")
   if (!value) throw new Error("BPM value not found")
   return value.textContent ?? ""
 }

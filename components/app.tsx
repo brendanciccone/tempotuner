@@ -1,10 +1,14 @@
 import { useRef, useState, type KeyboardEvent } from "react"
 import TapTempo from "@/components/tap-tempo"
 import Tuner from "@/components/tuner"
+import { Unit } from "@/components/unit"
 import { cn } from "@/lib/utils"
 
 type TabId = "tuner" | "tempo"
-const TAB_ORDER: readonly TabId[] = ["tuner", "tempo"] as const
+const TABS: readonly { id: TabId; label: string }[] = [
+  { id: "tuner", label: "Tuner" },
+  { id: "tempo", label: "Tempo" },
+]
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>("tuner")
@@ -20,21 +24,21 @@ export default function App() {
   // ArrowUp/ArrowDown are intentionally NOT handled — for a horizontal tablist the
   // APG specifies leaving them alone so they retain native page-scroll behavior.
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: TabId) => {
-    const currentIndex = TAB_ORDER.indexOf(current)
+    const currentIndex = TABS.findIndex((tab) => tab.id === current)
     let nextIndex: number | null = null
 
     switch (event.key) {
       case "ArrowRight":
-        nextIndex = (currentIndex + 1) % TAB_ORDER.length
+        nextIndex = (currentIndex + 1) % TABS.length
         break
       case "ArrowLeft":
-        nextIndex = (currentIndex - 1 + TAB_ORDER.length) % TAB_ORDER.length
+        nextIndex = (currentIndex - 1 + TABS.length) % TABS.length
         break
       case "Home":
         nextIndex = 0
         break
       case "End":
-        nextIndex = TAB_ORDER.length - 1
+        nextIndex = TABS.length - 1
         break
     }
 
@@ -42,105 +46,55 @@ export default function App() {
     event.preventDefault()
     // Move focus only; do NOT change activeTab. Enter/Space on the focused tab
     // will fire its onClick and switch panels.
-    tabRefs.current[TAB_ORDER[nextIndex]]?.focus()
+    tabRefs.current[TABS[nextIndex].id]?.focus()
   }
 
-  // Soft keys stay Title Case — casing is semantic, and these are operator
-  // controls rather than the machine talking.
-  //
-  // The source framework gives a soft key a deep bottom lip (8px top, 20px
-  // bottom) so it reads as a physical key. That works on its keys, which are
-  // sized to their label; on a full-width flex key the same asymmetry just
-  // reads as a label sitting too high. Keep the height, centre the label.
-  const tabClasses = (tab: TabId) =>
-    cn(
-      "ac-lamp flex-1 flex items-center justify-center min-h-[60px] border-2 rounded-lg px-6 text-xl cursor-pointer",
-      "focus:outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:outline-offset-[3px]",
-      activeTab === tab
-        ? "bg-fill text-on-fill border-fill box-glow"
-        : "bg-transparent text-ink border-ink text-glow hover:text-ink-bright hover:border-ink-bright",
-    )
+  const tabs = (
+    <div role="tablist" aria-label="Tool selection" className="flex gap-3">
+      {TABS.map(({ id, label }) => {
+        const isActive = activeTab === id
+        return (
+          <button
+            key={id}
+            ref={(el) => {
+              tabRefs.current[id] = el
+            }}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={isActive}
+            aria-controls={`panel-${id}`}
+            tabIndex={isActive ? 0 : -1}
+            onClick={() => setActiveTab(id)}
+            onKeyDown={(e) => handleTabKeyDown(e, id)}
+            className={cn(
+              "key key-dark flex h-12 flex-1 cursor-pointer items-center justify-center gap-3 px-6 text-lg font-semibold sm:flex-none",
+              isActive && "key-down",
+            )}
+          >
+            <span className="lamp" data-lit={isActive} aria-hidden="true" />
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
 
   return (
-    <main className="flex flex-1 flex-col p-5 sm:p-6">
-      <div className="w-full max-w-[340px] sm:max-w-sm md:max-w-md mx-auto">
-        <header className="mb-4 sm:mb-6">
-          <div className="flex items-baseline justify-between gap-3 border-b-2 border-stroke-dim pb-2">
-            <h1 className="flex items-center gap-2 text-xl sm:text-2xl tracking-display text-ink-bright text-glow">
-              {/* Ornament is typographic. Sized down from the heading so the
-                  half-block reads as a bar and not as a dropped capital. */}
-              <span aria-hidden="true" className="text-base leading-none">
-                ▌
-              </span>
-              TempoTuner
-            </h1>
-            <p className="font-micro text-micro tracking-micro text-ink-faint uppercase">
-              Pitch / Tempo Console
-            </p>
-          </div>
-        </header>
-
-        {/* Tab Buttons */}
-        <div role="tablist" aria-label="Tool selection" className="flex w-full gap-2 mb-4">
-          <button
-            ref={(el) => {
-              tabRefs.current.tuner = el
-            }}
-            role="tab"
-            id="tab-tuner"
-            aria-selected={activeTab === "tuner"}
-            aria-controls="panel-tuner"
-            tabIndex={activeTab === "tuner" ? 0 : -1}
-            onClick={() => setActiveTab("tuner")}
-            onKeyDown={(e) => handleTabKeyDown(e, "tuner")}
-            className={tabClasses("tuner")}
-          >
-            Tuner
-          </button>
-          <button
-            ref={(el) => {
-              tabRefs.current.tempo = el
-            }}
-            role="tab"
-            id="tab-tempo"
-            aria-selected={activeTab === "tempo"}
-            aria-controls="panel-tempo"
-            tabIndex={activeTab === "tempo" ? 0 : -1}
-            onClick={() => setActiveTab("tempo")}
-            onKeyDown={(e) => handleTabKeyDown(e, "tempo")}
-            className={tabClasses("tempo")}
-          >
-            Tempo
-          </button>
+    <main className="mx-auto w-full max-w-4xl px-2 py-4 sm:px-6 sm:py-10">
+      <Unit badge={<h1>TempoTuner</h1>} controls={tabs}>
+        <div role="tabpanel" id="panel-tuner" aria-labelledby="tab-tuner" hidden={activeTab !== "tuner"}>
+          {activeTab === "tuner" && <Tuner />}
         </div>
-
-        {/* Content */}
-        <div
-          role="tabpanel"
-          id="panel-tempo"
-          aria-labelledby="tab-tempo"
-          hidden={activeTab !== "tempo"}
-        >
+        <div role="tabpanel" id="panel-tempo" aria-labelledby="tab-tempo" hidden={activeTab !== "tempo"}>
           {activeTab === "tempo" && <TapTempo />}
         </div>
-        <div
-          role="tabpanel"
-          id="panel-tuner"
-          aria-labelledby="tab-tuner"
-          hidden={activeTab !== "tuner"}
-        >
-          {activeTab === "tuner" && <Tuner key="tuner-component" />}
-        </div>
-
-        <footer className="mt-4 flex justify-center text-sm text-ink-dim">
-          <a
-            href="/privacy/"
-            className="py-2 underline underline-offset-4 hover:text-ink-bright focus:outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:outline-offset-[3px]"
-          >
-            Privacy
-          </a>
-        </footer>
-      </div>
+      </Unit>
+      <footer className="mt-4 flex justify-center">
+        <a href="/privacy/" className="text-link px-2 py-2">
+          Privacy
+        </a>
+      </footer>
     </main>
   )
 }

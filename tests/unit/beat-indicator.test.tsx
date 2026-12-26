@@ -80,7 +80,7 @@ describe("beat indicator", () => {
 })
 
 // ----------------------------------------------------------------
-// Law 1: the meter is carried by brightness, never by a second hue
+// Accents
 // ----------------------------------------------------------------
 
 describe("beat indicator accents", () => {
@@ -101,27 +101,6 @@ describe("beat indicator accents", () => {
 
     const accents = cells(container).map((cell) => cell.dataset.accent)
     expect(accents).toEqual(["primary", "regular", "regular", "regular"])
-  })
-
-  it("gives the lit downbeat the brightest fill on the panel", () => {
-    const { container } = render(
-      <BeatIndicator beatsPerMeasure={4} currentBeat={0} isPlaying isCompoundMeter={false} />,
-    )
-
-    const [downbeat] = cells(container)
-    expect(downbeat.className).toContain("bg-fill-bright")
-    // Hierarchy is brightness and inverse video: no cell may introduce a hue.
-    expect(downbeat.className).not.toMatch(/\b(bg|text|border)-(red|amber|yellow|green|blue)-/)
-  })
-
-  it("decays on the phosphor tail instead of snapping off", () => {
-    const { container } = render(
-      <BeatIndicator beatsPerMeasure={4} currentBeat={1} isPlaying isCompoundMeter={false} />,
-    )
-
-    for (const cell of cells(container)) {
-      expect(cell.className).toContain("ac-lamp")
-    }
   })
 })
 

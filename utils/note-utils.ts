@@ -4,6 +4,8 @@ export const NOTES_FLAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A",
 
 // Default reference frequency for A4
 export const DEFAULT_A4_FREQ = 440.0
+export const MIN_A4_FREQ = 420
+export const MAX_A4_FREQ = 460
 
 /**
  * Half-width of the in-tune window, in cents. Exported because the tuning

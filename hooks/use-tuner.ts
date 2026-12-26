@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { AudioAnalyzer } from "@/utils/audio-analyzer"
 import { NoteDetector } from "@/utils/note-detector"
 import { getRMS, MAX_FREQUENCY, PITCH_SEARCH_FLOOR } from "@/utils/audio-processing"
-import { DEFAULT_A4_FREQ } from "@/utils/note-utils"
+import { DEFAULT_A4_FREQ, MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
 
 // Timing constants
 const SIGNAL_HOLD_TIME = 600 // ms to hold display after signal drops (longer hold feels less jumpy)
@@ -377,7 +377,7 @@ export function useTuner(): [TunerState, TunerActions] {
 
   const adjustReferenceFreq = useCallback((increment: number) => {
     setReferenceFreq((prev) => {
-      const newFreq = Math.min(460, Math.max(420, prev + increment))
+      const newFreq = Math.min(MAX_A4_FREQ, Math.max(MIN_A4_FREQ, prev + increment))
       return Number.parseFloat(newFreq.toFixed(1))
     })
   }, [])
