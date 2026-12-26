@@ -83,15 +83,74 @@ describe("SteadyBackground", () => {
     expect(feed(background, clock, STARTED_BACKGROUND_AFTER_MS * 1.1, () => HUM)).toBe(true)
   })
 
-  it("learns hum in the usual time when the microphone fades in or was muted", () => {
+  // Regression: every note restarted the long wait, so hum that began after the
+  // page was opened stayed on the panel for as long as someone was playing.
+  it("learns hum that starts late, though someone keeps playing over it", () => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, 3000, () => QUIET_ROOM, () => 0)
+    for (let pluck = 0; pluck < 6; pluck++) {
+      feed(background, clock, 2000, () => 0.03, () => 196)
+      feed(background, clock, 13000, () => HUM)
+    }
+    expect(feed(background, clock, 1000, () => HUM)).toBe(true)
+  })
+
+  it("learns hum in the usual time when the microphone fades in", () => {
     const background = new SteadyBackground()
     const clock = { now: 0 }
     feed(background, clock, 700, (t) => (HUM * (t + 1)) / 700)
     expect(feed(background, clock, BACKGROUND_AFTER_MS * 1.2, () => HUM)).toBe(true)
+  })
 
-    feed(background, clock, 3000, () => 0, () => 0)
-    feed(background, clock, 140, (t) => (HUM * (t + 1)) / 140)
+  // Regression: a moment without sound passed for a quiet room, so the hum that
+  // came back was taken for a new tone. The filter in front of the analyser
+  // rings on, so what it hands over is next to nothing but never quite zero.
+  it.each([70, 300, 3000])("learns hum again in the usual time after the microphone cuts out for %s ms", (gap) => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, BACKGROUND_AFTER_MS * 1.5, () => HUM)
+    // The analyser hands over the last 170 ms, so a cut empties it bit by bit.
+    feed(background, clock, 140, (t) => HUM * (1 - t / 160))
+    feed(background, clock, gap, (t) => HUM * 10 ** (-5 - t / 100), () => 0)
+    feed(background, clock, 140, (t) => (HUM * (t + 20)) / 160)
     expect(feed(background, clock, BACKGROUND_AFTER_MS * 1.2, () => HUM)).toBe(true)
+  })
+
+  it("learns hum again in the usual time after it is turned up", () => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, BACKGROUND_AFTER_MS * 1.5, () => HUM)
+    expect(feed(background, clock, 1000, () => HUM * 2.2)).toBe(false)
+    expect(feed(background, clock, BACKGROUND_AFTER_MS * 1.2, () => HUM * 2.2)).toBe(true)
+  })
+
+  it("forgets how quiet the room was while it was not listening", () => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, 3000, () => QUIET_ROOM, () => 0)
+    background.pause()
+    expect(feed(background, clock, BACKGROUND_AFTER_MS * 1.2, () => HUM)).toBe(true)
+  })
+
+  // Regression: one frame of the note's end, near enough to the hum's level,
+  // was enough for the whole note to be learned, and it never showed again.
+  it.each([1.6, 2.2])("shows a soft note held over learned hum, and shows it again, at %s times its level", (times) => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, BACKGROUND_AFTER_MS * 1.5, () => HUM)
+    for (let hold = 0; hold < 2; hold++) {
+      expect(feed(background, clock, 12000, () => HUM * times, () => 880)).toBe(false)
+      feed(background, clock, 210, (t) => HUM * (times - ((times - 1) * t) / 210), () => 880)
+      expect(feed(background, clock, 3000, () => HUM)).toBe(true)
+    }
+  })
+
+  it("keeps showing a soft note that follows another without a gap", () => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, BACKGROUND_AFTER_MS * 1.5, () => HUM, () => 440)
+    expect(feed(background, clock, BACKGROUND_AFTER_MS * 2, () => HUM, () => 494)).toBe(false)
   })
 
   // Regression: multiples of the hum's pitch counted as hum.
