@@ -497,6 +497,29 @@ describe("AudioAnalyzer", () => {
     await analyzer.cleanup()
   })
 
+  it("listens through a filter that takes out the rumble below the lowest note", async () => {
+    const filter = { type: "", frequency: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() }
+    const analyser = { fftSize: 0, smoothingTimeConstant: 0, getFloatTimeDomainData: mockGetFloatTimeDomainData }
+    const BaseContext = createMockAudioContext()
+    vi.stubGlobal(
+      "AudioContext",
+      class extends BaseContext {
+        createBiquadFilter = () => filter
+        createAnalyser = () => analyser
+      },
+    )
+    const analyzer = new AudioAnalyzer(vi.fn())
+    await analyzer.initialize()
+
+    expect(filter.type).toBe("highpass")
+    expect(filter.frequency.value).toBeGreaterThan(15)
+    expect(filter.frequency.value).toBeLessThan(27)
+    expect(mockSourceConnect).toHaveBeenCalledExactlyOnceWith(filter)
+    expect(filter.connect).toHaveBeenCalledExactlyOnceWith(analyser)
+
+    await analyzer.cleanup()
+  })
+
   it("falls back to webkitAudioContext when window.AudioContext is missing", async () => {
     vi.stubGlobal("AudioContext", undefined)
     vi.stubGlobal("webkitAudioContext", createMockAudioContext())

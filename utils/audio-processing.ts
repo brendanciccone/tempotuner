@@ -109,11 +109,14 @@ export const detectPitchYIN = (buffer: Float32Array<ArrayBuffer>, sampleRate: nu
 
   for (let tau = tauMin; tau < tauMax; tau++) {
     if (yinBuffer[tau] < threshold) {
-      // Walk down to the local minimum
-      while (tau + 1 < tauMax && yinBuffer[tau + 1] < yinBuffer[tau]) {
-        tau++
-      }
+      // Take the lowest point of the whole dip, not the first place it stops
+      // falling. A low note's dip is wide, and noise puts ripples on its near
+      // side: stopping at the first one read a quiet E1 up to 21 cents sharp.
       bestTau = tau
+      while (tau + 1 < tauMax && yinBuffer[tau + 1] < threshold) {
+        tau++
+        if (yinBuffer[tau] < yinBuffer[bestTau]) bestTau = tau
+      }
       break
     }
   }

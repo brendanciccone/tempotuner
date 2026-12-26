@@ -29,7 +29,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - `src/styles/globals.css`: the Studio Rack theme, a retro audio plugin window. It holds the design tokens, the moulded parts (`unit`, `band`, `plate`, `lens`, `bezel`, `dial`, `lamp`, `key`, `pad`, `step`, `knob`) and the Windows High Contrast mapping.
 - `components/`: `app.tsx` (the island), `unit.tsx` (the case every page sits in), `wordmark.tsx` (the logo), the tuner, tap tempo and metronome, and `ui/` (shadcn-style Radix primitives, configured in `components.json`, plus the knob and the LED segment display).
 - `hooks/use-tuner.ts` and `utils/`: microphone capture, YIN pitch detection, FFT, note math and metronome timing.
-- `tests/unit/`, `tests/integration/` (the sitemap endpoint) and `tests/security/` (dependency floors). Imports use the `@/` alias for the repo root.
+- `tests/unit/`, `tests/integration/` (the sitemap endpoint and the built stylesheet) and `tests/security/` (dependency floors). Imports use the `@/` alias for the repo root.
 - `public/`: icons, `og-image.png`, `manifest.webmanifest`, `robots.txt` and `_headers`.
 - `pnpm-workspace.yaml`: every pnpm setting. Each override names its advisory and when it can go.
 - `DEPLOY.md`: the Cloudflare side in detail.
