@@ -9,6 +9,7 @@ import { renderHook, act, waitFor } from "@testing-library/react"
 const mockGetUserMedia = vi.fn()
 const mockAudioContextResume = vi.fn().mockResolvedValue(undefined)
 const mockAudioContextClose = vi.fn().mockResolvedValue(undefined)
+const mockCreateBiquadFilter = () => ({ type: "", frequency: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() })
 const mockSourceConnect = vi.fn()
 const mockSourceDisconnect = vi.fn()
 const mockTrackStop = vi.fn()
@@ -32,6 +33,7 @@ const createMockAudioContext = (options: MockOptions = {}) => {
       smoothingTimeConstant: 0,
       getFloatTimeDomainData: mockGetFloatTimeDomainData,
     })
+    createBiquadFilter = mockCreateBiquadFilter
     createMediaStreamSource = () => ({
       connect: mockSourceConnect,
       disconnect: mockSourceDisconnect,
@@ -157,6 +159,7 @@ describe("useTuner", () => {
         smoothingTimeConstant: 0,
         getFloatTimeDomainData: mockGetFloatTimeDomainData,
       })
+      createBiquadFilter = mockCreateBiquadFilter
       createMediaStreamSource = () => ({
         connect: mockSourceConnect,
         disconnect: mockSourceDisconnect,
@@ -342,8 +345,9 @@ describe("useTuner", () => {
     unmount()
   })
 
-  // The amplitudes sit either side of the threshold the tuner starts with.
-  it.each([0.1, 0.05])("reads a note of amplitude %d that was sounding before it started", async (amplitude) => {
+  // From close to the microphone down to a guitar across the room. The quiet
+  // ones regress: a fixed level cut-off used to drop anything under 0.03.
+  it.each([0.1, 0.05, 0.01, 0.002])("reads a note of amplitude %d that was sounding before it started", async (amplitude) => {
     // The analyser fills from the end, so the first frames are part silence.
     const samplesPerFrame = Math.round(44100 * 0.035)
     let frames = 0
@@ -358,6 +362,25 @@ describe("useTuner", () => {
     const { result, unmount } = renderHook(() => useTuner())
 
     await waitFor(() => expect(result.current[0].currentNote).toBe("A4"), { timeout: 3000 })
+
+    unmount()
+  })
+
+  it("shows no note for noise, however loud", async () => {
+    let seed = 1
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      for (let i = 0; i < buffer.length; i++) {
+        seed = (seed * 16807) % 2147483647
+        buffer[i] = (seed / 2147483647 - 0.5) * 0.8
+      }
+    })
+
+    const { result, unmount } = renderHook(() => useTuner())
+    await waitFor(() => expect(result.current[0].isInitializing).toBe(false))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)))
+
+    expect(mockGetFloatTimeDomainData.mock.calls.length).toBeGreaterThan(5)
+    expect(result.current[0].currentNote).toBeNull()
 
     unmount()
   })

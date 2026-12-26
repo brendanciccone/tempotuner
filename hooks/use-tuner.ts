@@ -3,6 +3,7 @@ import { AudioAnalyzer } from "@/utils/audio-analyzer"
 import { NoteDetector } from "@/utils/note-detector"
 import { getRMS, MAX_FREQUENCY, PITCH_SEARCH_FLOOR } from "@/utils/audio-processing"
 import { DEFAULT_A4_FREQ, MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
+import { SteadyBackground } from "@/utils/steady-background"
 
 // Timing constants
 const SIGNAL_HOLD_TIME = 600 // ms to hold display after signal drops (longer hold feels less jumpy)
@@ -70,9 +71,9 @@ export function useTuner(): [TunerState, TunerActions] {
   // Refs for audio processing (don't trigger re-renders)
   const audioAnalyzerRef = useRef<AudioAnalyzer | null>(null)
   const noteDetectorRef = useRef<NoteDetector | null>(null)
+  const backgroundRef = useRef<SteadyBackground | null>(null)
   const analysisIntervalRef = useRef<number | null>(null)
   const signalHoldTimerRef = useRef<number | null>(null)
-  const lastSignalTimeRef = useRef<number>(0)
   const signalDetectedRef = useRef(false)
   const isUnmountedRef = useRef(false)
   // Bumped by every retry so an earlier one still waiting on close() can tell
@@ -125,54 +126,50 @@ export function useTuner(): [TunerState, TunerActions] {
     const buffer = audioAnalyzerRef.current.getAudioData()
     if (!buffer) return
 
-    const rms = getRMS(buffer)
-    const threshold = audioAnalyzerRef.current.getEffectiveThreshold()
-    const hasSignal = rms > threshold
     const frequency = audioAnalyzerRef.current.detectPitch(buffer)
     // The floor is half a semitone under A0, not A0 itself: a flat A0 is
     // still A0, and cutting at exactly 27.5Hz dropped it.
     const isPitched = frequency >= PITCH_SEARCH_FLOOR && frequency < MAX_FREQUENCY
 
-    if (hasSignal) {
-      lastSignalTimeRef.current = Date.now()
+    backgroundRef.current ??= new SteadyBackground()
+    const isBackground = backgroundRef.current.absorbs(getRMS(buffer), isPitched)
 
+    // How loud the frame is does not matter, only that it holds a clear pitch:
+    // a quiet guitar and a loud one are equally worth reading.
+    if (isPitched && !isBackground) {
       if (signalHoldTimerRef.current) {
         window.clearTimeout(signalHoldTimerRef.current)
         signalHoldTimerRef.current = null
       }
 
-      if (isPitched) {
-        const noteInfo = noteDetectorRef.current.detectNote(
-          frequency,
-          referenceFreqRef.current,
-          useFlatsRef.current
-        )
+      const noteInfo = noteDetectorRef.current.detectNote(
+        frequency,
+        referenceFreqRef.current,
+        useFlatsRef.current
+      )
 
-        if (noteInfo) {
-          signalDetectedRef.current = true
-          setSignalDetected(true)
-          setCurrentFrequency(frequency)
-          setDisplayFrequency(noteInfo.smoothedFrequency)
-          setCurrentNote(noteInfo.note)
-          setCurrentNoteWithoutOctave(noteInfo.noteName)
-          setCurrentOctave(noteInfo.octave)
-          setCents(noteInfo.cents)
-          setTuningStatus(noteInfo.tuningStatus)
-          setIsNoteLocked(noteInfo.isLocked)
-        }
+      if (noteInfo) {
+        signalDetectedRef.current = true
+        setSignalDetected(true)
+        setCurrentFrequency(frequency)
+        setDisplayFrequency(noteInfo.smoothedFrequency)
+        setCurrentNote(noteInfo.note)
+        setCurrentNoteWithoutOctave(noteInfo.noteName)
+        setCurrentOctave(noteInfo.octave)
+        setCents(noteInfo.cents)
+        setTuningStatus(noteInfo.tuningStatus)
+        setIsNoteLocked(noteInfo.isLocked)
       }
-    } else {
-      // Learn the room's noise, but never from a tone. A note already sounding
-      // when the tuner started used to be taken for the background, which put
-      // the threshold above it and kept the tuner silent until it stopped.
-      audioAnalyzerRef.current.updateNoiseFloor(isPitched ? 0 : rms)
-
-      if (!signalHoldTimerRef.current && signalDetectedRef.current) {
+    } else if (signalDetectedRef.current) {
+      if (!signalHoldTimerRef.current) {
         signalHoldTimerRef.current = window.setTimeout(() => {
           resetDisplay()
           signalHoldTimerRef.current = null
         }, SIGNAL_HOLD_TIME)
       }
+    } else {
+      // Nothing on the panel yet: a new note has to be unbroken to get there.
+      noteDetectorRef.current.reset()
     }
   }, [resetDisplay])
 

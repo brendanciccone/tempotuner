@@ -7,6 +7,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
 const mockGetUserMedia = vi.fn()
 const mockAudioContextResume = vi.fn().mockResolvedValue(undefined)
 const mockAudioContextClose = vi.fn().mockResolvedValue(undefined)
+const mockCreateBiquadFilter = () => ({ type: "", frequency: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() })
 const mockSourceConnect = vi.fn()
 const mockSourceDisconnect = vi.fn()
 const mockTrackStop = vi.fn()
@@ -30,6 +31,7 @@ const createMockAudioContext = (options: MockOptions = {}) => {
       smoothingTimeConstant: 0,
       getFloatTimeDomainData: mockGetFloatTimeDomainData,
     })
+    createBiquadFilter = mockCreateBiquadFilter
     createMediaStreamSource = () => ({
       connect: mockSourceConnect,
       disconnect: mockSourceDisconnect,
@@ -235,6 +237,7 @@ describe("AudioAnalyzer", () => {
         smoothingTimeConstant: 0,
         getFloatTimeDomainData: mockGetFloatTimeDomainData,
       })
+      createBiquadFilter = mockCreateBiquadFilter
       createMediaStreamSource = () => {
         if (this.sampleRate !== 48000) {
           throw new DOMException(
@@ -274,6 +277,7 @@ describe("AudioAnalyzer", () => {
         smoothingTimeConstant: 0,
         getFloatTimeDomainData: mockGetFloatTimeDomainData,
       })
+      createBiquadFilter = mockCreateBiquadFilter
       createMediaStreamSource = () => ({ connect: mockSourceConnect, disconnect: mockSourceDisconnect })
     }
     vi.stubGlobal("AudioContext", HighRateAudioContext)
@@ -474,6 +478,7 @@ describe("AudioAnalyzer", () => {
           smoothingTimeConstant: 0,
           getFloatTimeDomainData: mockGetFloatTimeDomainData,
         })
+        createBiquadFilter = mockCreateBiquadFilter
         createMediaStreamSource = () => ({
           connect: mockSourceConnect,
           disconnect: mockSourceDisconnect,
@@ -564,6 +569,7 @@ describe("AudioAnalyzer", () => {
         smoothingTimeConstant: 0,
         getFloatTimeDomainData: mockGetFloatTimeDomainData,
       })
+      createBiquadFilter = mockCreateBiquadFilter
       createMediaStreamSource = () => ({
         connect: mockSourceConnect,
         disconnect: mockSourceDisconnect,
@@ -613,6 +619,20 @@ import { NoteDetector } from "@/utils/note-detector"
 import { DEFAULT_A4_FREQ } from "@/utils/note-utils"
 
 describe("NoteDetector", () => {
+  it("does not take a sliding pitch, such as speech, for a first note", () => {
+    const detector = new NoteDetector()
+    // A fifth over ten readings: 70 cents a step.
+    for (let i = 0; i < 10; i++) {
+      expect(detector.detectNote(150 * 2 ** ((i * 70) / 1200), 440, false)).toBeNull()
+    }
+  })
+
+  it("shows a first note after four steady readings", () => {
+    const detector = new NoteDetector()
+    const readings = [110, 110.4, 109.8, 110.1].map((hz) => detector.detectNote(hz, 440, false)?.note ?? null)
+    expect(readings).toEqual([null, null, null, "A2"])
+  })
+
   it("returns null for invalid frequency", () => {
     const detector = new NoteDetector()
     expect(detector.detectNote(0, DEFAULT_A4_FREQ, false)).toBeNull()

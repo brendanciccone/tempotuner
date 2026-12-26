@@ -27,6 +27,12 @@ const EMA_ADAPT_THRESHOLD = 10 // Cents difference that triggers faster alpha
 // Time-based rejection: reject inconsistent readings for up to this many ms before accepting a new note
 const REJECTION_WINDOW_MS = 120
 
+// The first note on an empty panel needs this many readings in a row, each
+// within half a semitone of the one before. A string holds its pitch from the
+// start; speech slides, and mostly never gets this far.
+const FIRST_NOTE_READINGS = 4
+const FIRST_NOTE_MAX_DRIFT_CENTS = 50
+
 /**
  * NoteDetector class handles pitch-to-note conversion with smoothing
  *
@@ -106,6 +112,17 @@ export class NoteDetector {
       this.isRejecting = false
     }
 
+    // Still waiting for a first note, and the pitch moved: start again from here.
+    const previous = this.frequencyBuffer[this.frequencyBuffer.length - 1]
+    if (
+      this.lastValidNoteInfo === null &&
+      previous !== undefined &&
+      Math.abs(centsFromFrequencies(correctedFrequency, previous)) > FIRST_NOTE_MAX_DRIFT_CENTS
+    ) {
+      this.frequencyBuffer = []
+      this.noteHoldCounter = 0
+    }
+
     // Add to buffer
     this.frequencyBuffer.push(correctedFrequency)
     if (this.frequencyBuffer.length > this.bufferSize) {
@@ -127,7 +144,7 @@ export class NoteDetector {
     if (this.lastValidNoteInfo === null) {
       // Initial state: require consistent readings before displaying
       this.noteHoldCounter++
-      if (this.noteHoldCounter >= this.noteHoldThreshold) {
+      if (this.noteHoldCounter >= FIRST_NOTE_READINGS) {
         this.lastValidNoteInfo = noteInfo
         this.noteHoldCounter = 0
         // Initialize EMA from this first confirmed note

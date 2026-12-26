@@ -1,5 +1,5 @@
 import { resumeAudioContext } from "@/utils/audio-context"
-import { analysisFrameSize, detectPitchYIN, SIGNAL_THRESHOLD } from "@/utils/audio-processing"
+import { analysisFrameSize, detectPitchYIN } from "@/utils/audio-processing"
 
 // Augment Window so we can access the legacy webkit-prefixed AudioContext
 // constructor without a cast. Some older WebKit builds (and Safari versions
@@ -10,10 +10,9 @@ declare global {
   }
 }
 
-// Noise floor tracking constants
-const NOISE_FLOOR_ALPHA = 0.05 // Slow EMA for ambient noise estimation
-const NOISE_FLOOR_MULTIPLIER = 3 // Signal must be N× above noise floor
-const NOISE_FLOOR_MIN = SIGNAL_THRESHOLD // Never go below the hard minimum
+// Just under A0 (27.5Hz), the lowest note read. Handling noise, wind and traffic
+// sit below it, and can be stronger than a quiet string.
+const RUMBLE_FILTER_HZ = 24
 
 // Only a fallback for getSampleRate() before a context exists; the context
 // itself always runs at the device's own rate (see createAudioContext).
@@ -91,6 +90,7 @@ export class AudioAnalyzer {
   private audioContext: AudioContext | null = null
   private analyser: AnalyserNode | null = null
   private source: MediaStreamAudioSourceNode | null = null
+  private rumbleFilter: BiquadFilterNode | null = null
   private stream: MediaStream | null = null
   private buffer: Float32Array<ArrayBuffer> | null = null
   private byteBuffer: Uint8Array<ArrayBuffer> | null = null // Fallback for older iOS Safari
@@ -98,9 +98,6 @@ export class AudioAnalyzer {
   private isInitialized = false
   private onError: (message: string) => void
   private onRunningChange: (running: boolean) => void
-
-  // Adaptive noise floor
-  private noiseFloor: number = SIGNAL_THRESHOLD
 
   /**
    * @param onError receives a user-facing message, during or after initialisation
@@ -198,7 +195,11 @@ export class AudioAnalyzer {
       this.analyser.smoothingTimeConstant = 0 // Low smoothing for responsive pitch tracking
 
       this.source = context.createMediaStreamSource(this.stream)
-      this.source.connect(this.analyser)
+      this.rumbleFilter = context.createBiquadFilter()
+      this.rumbleFilter.type = "highpass"
+      this.rumbleFilter.frequency.value = RUMBLE_FILTER_HZ
+      this.source.connect(this.rumbleFilter)
+      this.rumbleFilter.connect(this.analyser)
 
       this.buffer = new Float32Array(this.analyser.fftSize)
 
@@ -351,26 +352,6 @@ export class AudioAnalyzer {
   }
 
   /**
-   * Get the effective signal threshold, accounting for ambient noise.
-   * The threshold is max(hardMin, noiseFloor * multiplier), so it adapts
-   * to the environment — a quiet room gets a lower threshold (more sensitive),
-   * a noisy room gets a higher threshold (fewer false triggers).
-   */
-  getEffectiveThreshold(): number {
-    return Math.max(NOISE_FLOOR_MIN, this.noiseFloor * NOISE_FLOOR_MULTIPLIER)
-  }
-
-  /**
-   * Move the ambient noise floor estimate towards the level of the background,
-   * slowly, so that no single frame can set it. Pass the RMS of a frame that is
-   * too quiet to be a note, or 0 for one that holds a pitch: a tone is not
-   * background, however quiet.
-   */
-  updateNoiseFloor(level: number): void {
-    this.noiseFloor += NOISE_FLOOR_ALPHA * (level - this.noiseFloor)
-  }
-
-  /**
    * Resume the AudioContext if it was suspended or interrupted.
    * Call this from a user-gesture handler (button click) on iOS Safari, or on
    * visibility change when the user returns to the tab.
@@ -416,6 +397,10 @@ export class AudioAnalyzer {
     if (this.source) {
       this.source.disconnect()
       this.source = null
+    }
+    if (this.rumbleFilter) {
+      this.rumbleFilter.disconnect()
+      this.rumbleFilter = null
     }
 
     if (this.stream) {

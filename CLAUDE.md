@@ -52,6 +52,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - `BROWSER_TARGETS` in `astro.config.mjs` sets the oldest supported browsers for the JavaScript and the CSS, and `tests/integration/browser-support.test.ts` checks the built stylesheet. Tailwind's own optimizer stays off because its targets are fixed and newer.
 - The build flattens Tailwind's cascade layers with `@csstools/postcss-cascade-layers`, because browsers from before spring 2022 skip layered rules whole. For the same reason, don't use Tailwind's `translate-*`, `rotate-*`, `scale-*` or `aspect-*` classes: use `transform` and an explicit width and height. Don't use its `max-*` variants either, which build to a media query those browsers ignore: use the `narrow`, `short`, `split` and `tablet` variants in `globals.css`.
 - Without a user gesture, `AudioContext.resume()` stays pending instead of rejecting. Use `resumeAudioContext()` from `utils/audio-context.ts`, never a bare `await context.resume()`.
+- Never gate the tuner on loudness. Automatic gain is off, so a guitar half a metre from a phone is very quiet; how clear the pitch is decides (`detectPitchYIN`), and `utils/steady-background.ts` drops steady hum.
 - `.astro` files are not linted: eslint-plugin-astro releases that understand Astro 7 need ESLint 10. `astro check` still type-checks them.
 - Astro 7.4 needs Node 22.23.4 or later. `.node-version` is `24`.
 

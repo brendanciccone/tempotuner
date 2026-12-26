@@ -182,8 +182,22 @@ describe("detectPitchYIN", () => {
     expect(detectPitchYIN(new Float32Array(FRAME), SAMPLE_RATE)).toBe(0)
   })
 
-  it("returns 0 for a signal below the RMS gate", () => {
-    expect(detectPitchYIN(tone(440, { amplitude: 0.01 }), SAMPLE_RATE)).toBe(0)
+  // Regression: anything under an RMS of 0.02 was dropped, which is most of
+  // what a phone hears of a guitar half a metre away.
+  it.each([0.01, 0.002, 0.0007])("reads a clear tone of amplitude %d", (amplitude) => {
+    expect(Math.abs(centsBetween(detectPitchYIN(tone(110, { amplitude }), SAMPLE_RATE), 110))).toBeLessThan(1)
+  })
+
+  it("returns 0 below the level of silence", () => {
+    expect(detectPitchYIN(tone(440, { amplitude: 0.0002 }), SAMPLE_RATE)).toBe(0)
+  })
+
+  it("returns 0 for a tone buried in noise, which has no clear pitch", () => {
+    const noisy = tone(220, { amplitude: 0.1 })
+    seededNoise(FRAME, 0.3).forEach((sample, i) => {
+      noisy[i] += sample
+    })
+    expect(detectPitchYIN(noisy, SAMPLE_RATE)).toBe(0)
   })
 
   it("returns 0 for a frame too short to hold any lag in range", () => {

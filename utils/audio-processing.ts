@@ -1,7 +1,13 @@
 import { fftInPlace, nextPowerOfTwo } from "@/utils/fft"
 
 // Constants for audio processing
-export const SIGNAL_THRESHOLD = 0.02 // Minimum RMS level to consider as signal (raised to reduce false triggers from background noise)
+/**
+ * RMS below which a frame is silence (about -70 dBFS). It only spares the work:
+ * how clear the pitch is, not how loud, decides whether there is a note. The
+ * level that used to decide was 0.02, and with the browser's automatic gain
+ * off, a guitar half a metre from a phone is around a quarter of that.
+ */
+export const SILENCE_LEVEL = 0.0003
 export const MIN_FREQUENCY = 27.5 // A0 - lowest piano note
 export const MAX_FREQUENCY = 4186.0 // C8 - highest piano note
 /**
@@ -44,16 +50,11 @@ export const getRMS = (buffer: Float32Array<ArrayBuffer>): number => {
 /**
  * Improved YIN pitch detection algorithm
  * Reference: "YIN, a fundamental frequency estimator for speech and music" by de Cheveigné & Kawahara
- * 
- * Key improvements over previous implementation:
- * - Proper threshold handling with fallback to absolute minimum
- * - Better parabolic interpolation
- * - Cleaner code structure
+ *
+ * Returns 0 when the frame holds no clear pitch.
  */
 export const detectPitchYIN = (buffer: Float32Array<ArrayBuffer>, sampleRate: number): number => {
-  // Early exit for silence - use consistent threshold with signal detection in use-tuner.ts
-  const rms = getRMS(buffer)
-  if (rms < SIGNAL_THRESHOLD) {
+  if (getRMS(buffer) < SILENCE_LEVEL) {
     return 0
   }
 
@@ -99,13 +100,13 @@ export const detectPitchYIN = (buffer: Float32Array<ArrayBuffer>, sampleRate: nu
   }
 
   // Step 3: Absolute threshold
-  // Find the first tau where CMNDF dips below threshold
-  const threshold = 0.15 // Slightly stricter threshold reduces false detections from noise
+  // Find the first tau where CMNDF dips below threshold. A frame with no such
+  // dip has no clear pitch. That is what keeps noise off the panel at any
+  // level, so there is no fallback to the best of a bad lot.
+  const threshold = 0.15
 
   let bestTau = -1
-  let bestValue = 1.0
 
-  // First pass: find first dip below threshold
   for (let tau = tauMin; tau < tauMax; tau++) {
     if (yinBuffer[tau] < threshold) {
       // Walk down to the local minimum
@@ -114,20 +115,6 @@ export const detectPitchYIN = (buffer: Float32Array<ArrayBuffer>, sampleRate: nu
       }
       bestTau = tau
       break
-    }
-  }
-
-  // Fallback: if no value below threshold, use the global minimum
-  if (bestTau < 0) {
-    for (let tau = tauMin; tau < tauMax; tau++) {
-      if (yinBuffer[tau] < bestValue) {
-        bestValue = yinBuffer[tau]
-        bestTau = tau
-      }
-    }
-    // Only use fallback if the minimum is reasonably low (stricter than before)
-    if (bestValue > 0.35) {
-      return 0
     }
   }
 
