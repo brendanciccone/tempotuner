@@ -56,6 +56,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - Without a user gesture, `AudioContext.resume()` stays pending instead of rejecting. Use `resumeAudioContext()` from `utils/audio-context.ts`, never a bare `await context.resume()`.
 - On an iPhone, setting the audio session to `playback` ends microphone capture. Only the metronome, and a reference tone with the microphone off, may set it (`utils/audio-session.ts`).
 - Never gate the tuner on loudness. Automatic gain is off, so a guitar half a metre from a phone is very quiet; how clear the pitch is decides (`detectPitchYIN`), and `utils/steady-background.ts` drops steady hum.
+- The pitch detector takes the first clear dip on purpose. Weighing the dips by depth reads two strings ringing together as a note neither of them plays. Its octave slips are put right in `utils/note-detector.ts`, which knows whether a string was just plucked or is dying away.
 - `.astro` files are not linted: eslint-plugin-astro releases that understand Astro 7 need ESLint 10. `astro check` still type-checks them.
 - Astro 7.4 needs Node 22.23.4 or later. `.node-version` is `24`.
 
@@ -64,7 +65,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - Production is the Worker's own URL; no custom domain is attached.
 - Railway hosting is retired. The site moved from Next.js to Astro in November 2026 and has no server code or environment variables; no audio leaves the browser.
 - The Studio Rack theme replaced a green console theme adapted from a BSD-licensed project in December 2026. It was written from scratch so that project's notice could go: do not bring its styles back from git history.
-- In tune means within 3 cents, and a note stays in tune until it is more than 5 out, so the lamp does not flicker. The owner wants the tuner steady rather than jumpy: the panel only moves once the pitch has moved by a cent.
+- In tune means within 3 cents, and a note stays in tune until it is more than 5 out, so the lamp does not flicker. The owner wants the tuner steady rather than jumpy: the panel only moves once the pitch is more than a cent from what it says.
 - Studio Rack is the only theme. Don't add alternatives, a light or dark variant, or a theme switcher. The `forced-colors` block is not a theme: it is what keeps the app usable in Windows High Contrast, so it stays.
 
 ## Open questions

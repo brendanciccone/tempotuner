@@ -757,6 +757,59 @@ describe("NoteDetector", () => {
       expect(new Set(shown.filter(Boolean))).toEqual(new Set(["A3"]))
     })
 
+    // Regression: an acoustic guitar's low E loses its first harmonic seconds
+    // before its second. The panel went from "E2 in tune" to E3, or with the
+    // guitar's strings chosen to a D3 far too sharp, on a string left to ring.
+    it("keeps a dying string in its octave once only its second harmonic is left", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(82.41, 4), fading)
+      const shown = play(detector, steady(164.81, 4), (i) => 0.0015 * 0.985 ** i)
+      expect(new Set(shown.map((result) => result?.note))).toEqual(new Set(["E2"]))
+    })
+
+    it.each([
+      ["a wavering level", (i: number) => (i % 2 ? 0.08 : 0.05)],
+      ["a knock before the slip", (i: number) => (i === 32 ? 0.2 : 0.05)],
+    ])("does not take %s for a pluck", (_, level) => {
+      const detector = new NoteDetector()
+      const slip = Array.from({ length: 80 }, (_, i) => (i >= 40 && i < 60 ? 164.81 : 82.41))
+      const shown = play(detector, slip, level).map((result) => result?.note)
+      expect(new Set(shown.filter(Boolean))).toEqual(new Set(["E2"]))
+    })
+
+    it("keeps a fading note in its octave when it was plucked in a quiet room", () => {
+      const detector = new NoteDetector()
+      for (let i = 0; i < 30; i++) {
+        vi.advanceTimersByTime(FRAME_MS)
+        detector.hear(0.0006)
+        detector.reset()
+      }
+      const slips = Array.from({ length: 80 }, (_, i) => (i > 30 && i % 20 < 12 ? 440 : 220))
+      const shown = play(detector, slips, fading).map((result) => result?.note)
+      expect(new Set(shown.filter(Boolean))).toEqual(new Set(["A3"]))
+    })
+
+    // The hook resets the detector on every frame with nothing to show, so the
+    // room's level has to outlive that for the first pluck to count as one.
+    it("puts right a first note whose start read an octave low", () => {
+      const detector = new NoteDetector()
+      for (let i = 0; i < 30; i++) {
+        vi.advanceTimersByTime(FRAME_MS)
+        detector.hear(0.0006)
+        detector.reset()
+      }
+      play(detector, steady(196, 0.16), fading)
+      const shown = play(detector, steady(392, 0.4), (i) => fading(i + 5))
+      expect(shown[shown.length - 1]?.note).toBe("G4")
+    })
+
+    it("follows an octave plucked only twice as loud as what still rings", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(82.41, 1.5), () => 0.02)
+      const shown = play(detector, steady(164.81, 0.6), (i) => 0.04 * 0.98 ** i)
+      expect(shown[shown.length - 1]?.note).toBe("E3")
+    })
+
     it("follows a slide up an octave, which has no attack, within a second", () => {
       const detector = new NoteDetector()
       play(detector, steady(220, 1.5))
@@ -781,6 +834,33 @@ describe("NoteDetector", () => {
       play(detector, steady(440, 1))
       const next = play(detector, steady(493.88 * 2 ** (4.5 / 1200), 1)).at(-1)
       expect(next).toMatchObject({ note: "B4", tuningStatus: "sharp" })
+    })
+
+    it("shows the next note's own frequency when both are in tune", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(440, 1))
+      const shown = play(detector, steady(493.88, 1))
+      expect(shown[shown.length - 1]).toMatchObject({ note: "B4", smoothedFrequency: 493.9 })
+    })
+
+    // Regression: the Hz were worked out from cents still smoothed against the old reference.
+    it("moves the cents and not the frequency when the A4 reference changes", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(440, 1))
+      for (const reference of [441, 442, 443]) {
+        vi.advanceTimersByTime(FRAME_MS)
+        const result = detector.detectNote(440, reference, false)
+        expect(result).toMatchObject({ smoothedFrequency: 440, cents: Math.round(1200 * Math.log2(440 / reference)) })
+      }
+    })
+
+    it("keeps a note in tune when it only changes its name to a flat", () => {
+      const detector = new NoteDetector()
+      const at = (offset: number) => 466.16 * 2 ** (offset / 1200)
+      play(detector, steady(at(0), 1))
+      expect(play(detector, steady(at(4.4), 1)).pop()).toMatchObject({ note: "A#4", tuningStatus: "in-tune" })
+      vi.advanceTimersByTime(FRAME_MS)
+      expect(detector.detectNote(at(4.4), 440, true)).toMatchObject({ note: "Bb4", tuningStatus: "in-tune" })
     })
 
     it("holds the panel still while a string wavers between two numbers", () => {

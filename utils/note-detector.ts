@@ -24,8 +24,8 @@ export interface NoteDetectionResult {
 const EMA_ALPHA_SLOW = 0.2 // Fine-tuning same note: very smooth needle
 const EMA_ALPHA_FAST = 0.6 // Large change (new note settling): fast response
 const EMA_ADAPT_THRESHOLD = 10 // Cents difference that triggers faster alpha
-// How far the smoothed pitch has to move before the panel follows it, in cents.
-// Rounding alone lets a string that wavers between two numbers flicker.
+// How far the smoothed pitch has to be from the number on the panel before the
+// panel follows it. Rounding alone lets a string that wavers between two flicker.
 const PANEL_HOLD_CENTS = 1
 
 // Time-based rejection: reject inconsistent readings for up to this many ms before accepting a new note
@@ -37,15 +37,20 @@ const REJECTION_WINDOW_MS = 120
 const FIRST_NOTE_READINGS = 4
 const FIRST_NOTE_MAX_DRIFT_CENTS = 50
 
-// A string being plucked: the sound gets this many times louder than its
-// quietest over the last ATTACK_FRAMES frames. For ATTACK_MS after it, an octave
-// jump is taken for a new note.
-const ATTACK_RISE = 1.4
+// A string being plucked: the sound is this many times louder than its quietest
+// over the last ATTACK_FRAMES frames. Until ATTACK_MS after the last such frame,
+// an octave jump is taken for a new note. Talking and knocks near the microphone
+// mostly make smaller rises, or shorter ones.
+const ATTACK_RISE = 1.7
 const ATTACK_FRAMES = 10
-const ATTACK_MS = 500
+const ATTACK_MS = 200
 // Without a pluck an octave jump is far more likely a slip of the detector, but
 // not for as long as this: a slide or a singer makes no attack.
 const OCTAVE_SLIP_MS = 800
+// Unless it is up, and the sound has faded to this share of what it was when the
+// jump began. That is a string dying away: its first harmonic can go seconds
+// before its second, and an acoustic guitar's low E then reads E3 to the end.
+const DYING_AWAY = 0.8
 
 /**
  * NoteDetector class handles pitch-to-note conversion with smoothing
@@ -82,7 +87,7 @@ export class NoteDetector {
   // Telling a new note an octave away from a slip of the detector
   private recentLevels: number[] = []
   private attackTime: number = -Infinity
-  private octaveSlipTime: number | null = null
+  private octaveSlip: { time: number; level: number } | null = null
 
   constructor(bufferSize = FREQUENCY_BUFFER_SIZE) {
     this.bufferSize = bufferSize
@@ -111,13 +116,15 @@ export class NoteDetector {
   private correctOctaveSlip(frequency: number, now: number): number {
     const corrected = correctOctaveError(frequency, this.frequencyBuffer)
     if (corrected === frequency) {
-      this.octaveSlipTime = null
+      this.octaveSlip = null
       return frequency
     }
 
-    this.octaveSlipTime ??= now
-    const isNewNote = now - this.attackTime < ATTACK_MS || now - this.octaveSlipTime >= OCTAVE_SLIP_MS
-    return isNewNote ? frequency : corrected
+    const level = this.recentLevels[this.recentLevels.length - 1] ?? 0
+    this.octaveSlip ??= { time: now, level }
+    const isDyingAway = frequency > corrected && level < DYING_AWAY * this.octaveSlip.level
+    const hasLasted = now - this.octaveSlip.time >= OCTAVE_SLIP_MS && !isDyingAway
+    return now - this.attackTime < ATTACK_MS || hasLasted ? frequency : corrected
   }
 
   detectNote(
@@ -155,7 +162,7 @@ export class NoteDetector {
       this.lastValidNoteInfo = null
       this.noteHoldCounter = 0
       this.isRejecting = false
-      this.octaveSlipTime = null
+      this.octaveSlip = null
     } else {
       this.isRejecting = false
     }
@@ -184,7 +191,9 @@ export class NoteDetector {
     const noteInfo = findTarget(medianFrequency, referenceFreq, useFlats, instrument, this.lastValidNoteInfo?.note)
 
     // --- Note hysteresis ---
-    const currentNote = noteInfo.note
+    // The same pitch by its other name is no new note: the flats were just turned on.
+    const isSameNote =
+      this.lastValidNoteInfo?.note === noteInfo.note || this.lastValidNoteInfo?.exactFrequency === noteInfo.exactFrequency
 
     if (this.lastValidNoteInfo === null) {
       // Initial state: require consistent readings before displaying
@@ -194,7 +203,7 @@ export class NoteDetector {
       } else {
         return null
       }
-    } else if (this.lastValidNoteInfo.note !== currentNote) {
+    } else if (!isSameNote) {
       // Different note — apply hysteresis
       this.noteHoldCounter++
       if (this.noteHoldCounter >= this.noteHoldThreshold) {
@@ -206,6 +215,7 @@ export class NoteDetector {
     } else {
       // Same note — reset counter, update stored info
       this.noteHoldCounter = 0
+      this.followReference(this.lastValidNoteInfo.exactFrequency, noteInfo.exactFrequency)
       this.lastValidNoteInfo = noteInfo
     }
 
@@ -219,6 +229,13 @@ export class NoteDetector {
     this.smoothedCents = centsFromFrequencies(medianFrequency, noteInfo.exactFrequency)
     this.shownCents = null
     this.tuningStatus = null
+  }
+
+  /** A new A4 reference moves the note, not the string: the cents change at once, the Hz do not. */
+  private followReference(before: number, after: number): void {
+    if (before === after) return
+    this.smoothedCents += centsFromFrequencies(before, after)
+    this.shownCents = null
   }
 
   private smoothedFrequency(lockedNote: NoteInfo): number {
@@ -250,6 +267,7 @@ export class NoteDetector {
     }
   }
 
+  /** Forgets the note, but not how loud the room is: the next note's attack is measured against that. */
   reset(): void {
     this.frequencyBuffer = []
     this.lastValidNoteInfo = null
@@ -259,7 +277,7 @@ export class NoteDetector {
     this.tuningStatus = null
     this.isRejecting = false
     this.firstRejectionTime = 0
-    this.octaveSlipTime = null
+    this.octaveSlip = null
   }
 
   getBufferFillRatio(): number {
