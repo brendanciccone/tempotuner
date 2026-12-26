@@ -84,4 +84,42 @@ describe("theme colours", () => {
     expect(colourTokens.length).toBeGreaterThan(10)
     expect(colourTokens.filter((token) => !forced.includes(`${token}: `))).toEqual([])
   })
+
+  // Regression: tokens that contrast in the theme can both become the text
+  // colour there. Selected text and the no-JavaScript notice vanished that way.
+  it("never puts text on its own colour in Windows High Contrast", () => {
+    const [normal, forced] = globalsCss.split("@media (forced-colors: active)")
+    const forcedValue = (token: string) => forced.match(new RegExp(`${token}: (\\w+);`))?.[1]
+
+    const lostRules = [...normal.matchAll(/^ *(\S[^{};]*?) \{([^{}]*)\}/gm)].filter(([, selector, body]) => {
+      const background = body.match(/background: var\((--[a-z-]+)\);/)?.[1]
+      const text = body.match(/(?<![a-z-])color: var\((--[a-z-]+)\);/)?.[1]
+      return background && text && forcedValue(background) === forcedValue(text) && !forced.includes(`${selector} {`)
+    })
+    expect(lostRules.map(([, selector]) => selector)).toEqual([])
+
+    const classColour = (classes: string, prefix: string) => {
+      const name = classes.match(new RegExp(`(?<![\\w:-])${prefix}-([a-z-]+)`))?.[1]
+      const token = name && globalsCss.match(new RegExp(`--color-${name}: var\\((--[a-z-]+)\\);`))?.[1]
+      return token && forcedValue(token)
+    }
+    const lostClasses = markupFiles.flatMap((file) =>
+      [...readFileSync(path.join(repoRoot, file), "utf8").matchAll(/"([^"\n]*\bbg-[^"\n]*)"/g)]
+        .map(([, classes]) => classes)
+        .filter((classes) => {
+          const surface = classColour(classes, "bg")
+          const text = [...classes.matchAll(/(?<![\w:-])text-[a-z-]+/g)]
+            .map(([name]) => classColour(name, "text"))
+            .find(Boolean)
+          return surface && surface === text && !classes.includes("forced-colors:")
+        }),
+    )
+    expect(lostClasses).toEqual([])
+  })
+
+  // In px, a larger default font size in the browser leaves two columns of
+  // large text in a space that no longer holds them.
+  it("switches layouts at widths that follow the reader's font size", () => {
+    expect(globalsCss).not.toMatch(/(?:min|max)-width: [\d.]+px/)
+  })
 })

@@ -442,6 +442,52 @@ describe("useTuner", () => {
     unmount()
   })
 
+  describe("with a clock", () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    /** What the microphone hears from now on: a sine at each frame's frequency, or nothing for 0. */
+    const hear = (amplitude: number, frequency: (frame: number) => number) => {
+      let frame = 0
+      mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+        const step = (2 * Math.PI * frequency(frame++)) / 44100
+        for (let i = 0; i < buffer.length; i++) buffer[i] = amplitude * Math.sin(step * i)
+      })
+    }
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    it("clears quiet hum from the panel, and forgets it when the microphone changes", async () => {
+      hear(0.003, () => 100)
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(3000)
+      expect(result.current[0].currentNote).toBe("G2")
+      await pass(8000)
+      expect(result.current[0].currentNote).toBeNull()
+
+      await act(async () => result.current[1].retry())
+      await pass(3000)
+      expect(result.current[0].currentNote).toBe("G2")
+      unmount()
+    })
+
+    it("keeps showing a soft tune for as long as it is played", async () => {
+      const notes = [262, 294, 330, 349, 392, 440]
+      hear(0.003, (frame) => notes[Math.floor(frame / 30) % notes.length])
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(14500)
+      expect(result.current[0].currentNote).not.toBeNull()
+      unmount()
+    })
+
+    it("shows nothing for a pitch that keeps breaking up", async () => {
+      hear(0.1, (frame) => (frame % 3 === 2 ? 0 : 440))
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(2000)
+      expect(result.current[0].currentNote).toBeNull()
+      unmount()
+    })
+  })
+
   it("unmount stops the underlying media-stream tracks", async () => {
     const { result, unmount } = renderHook(() => useTuner())
 

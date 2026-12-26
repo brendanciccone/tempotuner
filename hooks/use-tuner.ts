@@ -137,7 +137,7 @@ export function useTuner(isPaused = false): [TunerState, TunerActions] {
     const isPitched = frequency >= PITCH_SEARCH_FLOOR && frequency < MAX_FREQUENCY
 
     backgroundRef.current ??= new SteadyBackground()
-    const isBackground = backgroundRef.current.absorbs(rms, isPitched)
+    const isBackground = backgroundRef.current.absorbs(rms, isPitched ? frequency : 0)
 
     // How loud the frame is does not matter, only that it holds a clear pitch:
     // a quiet guitar and a loud one are equally worth reading.
@@ -213,6 +213,7 @@ export function useTuner(isPaused = false): [TunerState, TunerActions] {
       signalHoldTimerRef.current = null
     }
     setLevel(0)
+    backgroundRef.current?.pause()
   }, [])
 
   /**
@@ -228,6 +229,8 @@ export function useTuner(isPaused = false): [TunerState, TunerActions] {
     // Reset the note detector so a stale frequency buffer / locked note from a
     // previous session doesn't bias the first reading after a retry.
     noteDetectorRef.current?.reset()
+    // The next microphone may be another one, with its own hum.
+    backgroundRef.current = null
 
     const analyzer = audioAnalyzerRef.current
     audioAnalyzerRef.current = null

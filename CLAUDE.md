@@ -31,7 +31,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - `hooks/use-tuner.ts` and `utils/`: microphone capture, YIN pitch detection, FFT, note math and metronome timing.
 - `utils/settings.ts`: the settings kept in `localStorage`, each checked as it is read. Components use them through `hooks/use-setting.ts`, which renders the defaults first so hydration matches the prerendered page. A new setting also goes in the privacy page.
 - `utils/instruments.ts`: the open strings of each instrument. The tuner reads against them, and `utils/reference-tone.ts` plays them.
-- `tests/unit/`, `tests/integration/` (the sitemap endpoint) and `tests/security/` (dependency floors). Imports use the `@/` alias for the repo root.
+- `tests/unit/`, `tests/integration/` (the sitemap endpoint and the built stylesheet) and `tests/security/` (dependency floors). Imports use the `@/` alias for the repo root.
 - `public/`: icons, `og-image.png`, `manifest.webmanifest`, `robots.txt` and `_headers`.
 - `pnpm-workspace.yaml`: every pnpm setting. Each override names its advisory and when it can go.
 - `DEPLOY.md`: the Cloudflare side in detail.

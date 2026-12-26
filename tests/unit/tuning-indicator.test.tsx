@@ -97,4 +97,11 @@ describe("meter agrees with the classifier", () => {
       cleanup()
     }
   })
+
+  // Regression: at 300% zoom the screen counts as shorter than what sits around
+  // the meter, and a limit of only the space left shrank the meter to nothing.
+  it("keeps a floor under the meter's height on a very short screen", () => {
+    const { container } = render(<TuningIndicator cents={0} tuningStatus={null} />)
+    expect(container.querySelector("svg")?.getAttribute("class")).toMatch(/short:max-h-\[max\(\d+rem,/)
+  })
 })
