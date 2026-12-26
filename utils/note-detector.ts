@@ -54,6 +54,11 @@ const DYING_AWAY = 0.7
 // A dying string goes straight from one reading to the other. When the pitch was
 // lost or somewhere else for longer than this in between, it was moved: a slide.
 const BROKE_OFF_MS = 120
+// When the sound drops out for a moment, it comes back like a pluck. A string that
+// has read an octave off for this long comes back no louder than it was over the
+// last LEVELS_KEPT frames, and a new pluck is louder.
+const KNOWN_SLIP_MS = 400
+const LEVELS_KEPT = 30
 
 /**
  * NoteDetector class handles pitch-to-note conversion with smoothing
@@ -112,11 +117,13 @@ export class NoteDetector {
 
   /** Takes the level of every frame, pitched or not, to notice a string being plucked. */
   hear(level: number): void {
-    const isAttack = level > ATTACK_RISE * Math.min(...this.recentLevels)
+    const isKnownSlip = this.octaveSlip !== null && Date.now() - this.octaveSlip.time > KNOWN_SLIP_MS
+    const isComingBack = isKnownSlip && level <= Math.max(...this.recentLevels)
+    const isAttack = !isComingBack && level > ATTACK_RISE * Math.min(...this.recentLevels.slice(-ATTACK_FRAMES))
     if (isAttack) this.attackTime = Date.now()
     this.loudest = isAttack ? level : Math.max(this.loudest, level)
     this.recentLevels.push(level)
-    if (this.recentLevels.length > ATTACK_FRAMES) this.recentLevels.shift()
+    if (this.recentLevels.length > LEVELS_KEPT) this.recentLevels.shift()
   }
 
   /** Puts right a reading an octave off the note on the panel, if it is a slip. */

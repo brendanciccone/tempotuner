@@ -56,7 +56,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - Without a user gesture, `AudioContext.resume()` stays pending instead of rejecting. Use `resumeAudioContext()` from `utils/audio-context.ts`, never a bare `await context.resume()`.
 - On an iPhone, setting the audio session to `playback` ends microphone capture. Only the metronome, and a reference tone with the microphone off, may set it (`utils/audio-session.ts`).
 - Never gate the tuner on loudness. Automatic gain is off, so a guitar half a metre from a phone is very quiet; how clear the pitch is decides (`detectPitchYIN`), and `utils/steady-background.ts` drops steady hum.
-- The pitch detector takes the first clear dip on purpose. Weighing the dips by depth reads two strings ringing together as a note neither of them plays. Its octave slips are put right in `utils/note-detector.ts`, which knows whether a string was just plucked or is dying away.
+- The pitch detector takes the first clear dip on purpose. Weighing the dips by depth reads two strings ringing together as a note neither of them plays. Its octave slips are put right in `utils/note-detector.ts`, which tells a new pluck from a dying string by how the level changes, never by how loud it is.
 - `.astro` files are not linted: eslint-plugin-astro releases that understand Astro 7 need ESLint 10. `astro check` still type-checks them.
 - Astro 7.4 needs Node 22.23.4 or later. `.node-version` is `24`.
 

@@ -775,6 +775,28 @@ describe("NoteDetector", () => {
       expect(new Set(shown.map((result) => result?.note))).toEqual(new Set(["E2"]))
     })
 
+    // Regression: the sound coming back looked like a pluck, and the panel then said E3 to the end.
+    it.each([
+      ["silence", 0],
+      ["the noise of the room", 0.0005],
+    ])("keeps a dying string in its octave when the sound drops out to %s", (_, quiet) => {
+      const detector = new NoteDetector()
+      play(detector, steady(82.41, 3), fading)
+      const level = (i: number) => 0.004 * 0.985 ** i
+      play(detector, steady(164.81, 1), level)
+      play(detector, Array<number>(14).fill(0), () => quiet)
+      const shown = play(detector, steady(164.81, 2), (i) => level(i + 43))
+      expect(new Set(shown.map((result) => result?.note))).toEqual(new Set(["E2"]))
+    })
+
+    it("follows a soft pluck an octave up over a string that is dying away", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(82.41, 3), fading)
+      play(detector, steady(164.81, 1), (i) => 0.004 * 0.985 ** i)
+      const shown = play(detector, steady(164.81, 0.6), (i) => 0.01 * 0.985 ** i)
+      expect(shown[shown.length - 1]?.note).toBe("E3")
+    })
+
     it.each([
       ["one of 0.9 seconds", [26]],
       ["two short ones further apart", [6, 12]],
@@ -801,6 +823,7 @@ describe("NoteDetector", () => {
     it.each([
       ["a wavering level", (i: number) => (i % 2 ? 0.08 : 0.05)],
       ["a knock before the slip", (i: number) => (i === 32 ? 0.2 : 0.05)],
+      ["a slow swell", (i: number) => 0.01 * 1.03 ** i],
     ])("does not take %s for a pluck", (_, level) => {
       const detector = new NoteDetector()
       const slip = Array.from({ length: 80 }, (_, i) => (i >= 40 && i < 60 ? 164.81 : 82.41))
