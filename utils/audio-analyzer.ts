@@ -101,7 +101,6 @@ export class AudioAnalyzer {
 
   // Adaptive noise floor
   private noiseFloor: number = SIGNAL_THRESHOLD
-  private noiseFloorInitialized: boolean = false
 
   /**
    * @param onError receives a user-facing message, during or after initialisation
@@ -362,17 +361,13 @@ export class AudioAnalyzer {
   }
 
   /**
-   * Update the ambient noise floor estimate.
-   * Call this with the current RMS when no signal is detected (silence frames).
-   * Uses a slow EMA so it adapts gradually to changing environments.
+   * Move the ambient noise floor estimate towards the level of the background,
+   * slowly, so that no single frame can set it. Pass the RMS of a frame that is
+   * too quiet to be a note, or 0 for one that holds a pitch: a tone is not
+   * background, however quiet.
    */
-  updateNoiseFloor(rms: number): void {
-    if (!this.noiseFloorInitialized) {
-      this.noiseFloor = rms
-      this.noiseFloorInitialized = true
-    } else {
-      this.noiseFloor += NOISE_FLOOR_ALPHA * (rms - this.noiseFloor)
-    }
+  updateNoiseFloor(level: number): void {
+    this.noiseFloor += NOISE_FLOOR_ALPHA * (level - this.noiseFloor)
   }
 
   /**

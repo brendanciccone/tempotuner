@@ -128,6 +128,10 @@ export function useTuner(): [TunerState, TunerActions] {
     const rms = getRMS(buffer)
     const threshold = audioAnalyzerRef.current.getEffectiveThreshold()
     const hasSignal = rms > threshold
+    const frequency = audioAnalyzerRef.current.detectPitch(buffer)
+    // The floor is half a semitone under A0, not A0 itself: a flat A0 is
+    // still A0, and cutting at exactly 27.5Hz dropped it.
+    const isPitched = frequency >= PITCH_SEARCH_FLOOR && frequency < MAX_FREQUENCY
 
     if (hasSignal) {
       lastSignalTimeRef.current = Date.now()
@@ -137,11 +141,7 @@ export function useTuner(): [TunerState, TunerActions] {
         signalHoldTimerRef.current = null
       }
 
-      const frequency = audioAnalyzerRef.current.detectPitch(buffer)
-
-      // The floor is half a semitone under A0, not A0 itself: a flat A0 is
-      // still A0, and cutting at exactly 27.5Hz dropped it.
-      if (frequency >= PITCH_SEARCH_FLOOR && frequency < MAX_FREQUENCY) {
+      if (isPitched) {
         const noteInfo = noteDetectorRef.current.detectNote(
           frequency,
           referenceFreqRef.current,
@@ -162,8 +162,10 @@ export function useTuner(): [TunerState, TunerActions] {
         }
       }
     } else {
-      // No signal — feed RMS to noise floor tracker so it adapts to ambient noise
-      audioAnalyzerRef.current.updateNoiseFloor(rms)
+      // Learn the room's noise, but never from a tone. A note already sounding
+      // when the tuner started used to be taken for the background, which put
+      // the threshold above it and kept the tuner silent until it stopped.
+      audioAnalyzerRef.current.updateNoiseFloor(isPitched ? 0 : rms)
 
       if (!signalHoldTimerRef.current && signalDetectedRef.current) {
         signalHoldTimerRef.current = window.setTimeout(() => {

@@ -342,6 +342,26 @@ describe("useTuner", () => {
     unmount()
   })
 
+  // The amplitudes sit either side of the threshold the tuner starts with.
+  it.each([0.1, 0.05])("reads a note of amplitude %d that was sounding before it started", async (amplitude) => {
+    // The analyser fills from the end, so the first frames are part silence.
+    const samplesPerFrame = Math.round(44100 * 0.035)
+    let frames = 0
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      frames += 1
+      const silentUntil = buffer.length - frames * samplesPerFrame
+      for (let i = 0; i < buffer.length; i++) {
+        buffer[i] = i < silentUntil ? 0 : amplitude * Math.sin((2 * Math.PI * 440 * i) / 44100)
+      }
+    })
+
+    const { result, unmount } = renderHook(() => useTuner())
+
+    await waitFor(() => expect(result.current[0].currentNote).toBe("A4"), { timeout: 3000 })
+
+    unmount()
+  })
+
   it("unmount stops the underlying media-stream tracks", async () => {
     const { result, unmount } = renderHook(() => useTuner())
 
