@@ -155,6 +155,8 @@ describe("reference tone keys", () => {
   it("says when a tone cannot play", () => {
     renderTuner({}, { toneError: "Couldn't play the tone." })
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't play the tone.")
+    // On the readout too: on a sideways phone the message is off the screen.
+    expect(screen.getByRole("status")).toHaveTextContent("Tone failed")
   })
 
   it.each([

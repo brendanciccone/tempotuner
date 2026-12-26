@@ -116,7 +116,8 @@ export default function Tuner() {
           frequency={isReading ? state.displayFrequency : null}
           cents={state.cents}
           tuningStatus={tuningStatus}
-          idleText={idleText}
+          // The message itself can be below the edge of a sideways phone.
+          idleText={toneError ? "Tone failed" : idleText}
           micLevel={isListening ? state.inputLevel : null}
         />
 
