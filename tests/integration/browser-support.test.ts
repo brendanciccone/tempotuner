@@ -86,6 +86,9 @@ describe("built stylesheet", () => {
   it("writes media queries Safari 14 can read", () => {
     expect(css).toMatch(/@media \(min-width:/)
     expect(css).not.toMatch(/@media[^{]*[<>]=?/)
+    // Tailwind's max-* variants build to this. Chrome before 104 and Safari
+    // before 16.4 skip the rule, which broke the 320px layout on those phones.
+    expect(css).not.toMatch(/@media[^{]*not \(/)
   })
 })
 

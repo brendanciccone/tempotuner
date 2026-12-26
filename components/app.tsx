@@ -68,7 +68,7 @@ export default function App() {
             onClick={() => setActiveTab(id)}
             onKeyDown={(e) => handleTabKeyDown(e, id)}
             className={cn(
-              "key key-dark flex h-12 flex-1 cursor-pointer items-center justify-center gap-3 px-6 text-lg font-semibold sm:flex-none",
+              "key key-dark flex h-12 flex-1 cursor-pointer items-center justify-center gap-3 text-lg font-semibold sm:w-32 sm:flex-none",
               isActive && "key-down",
             )}
           >
@@ -81,8 +81,8 @@ export default function App() {
   )
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-2 py-4 sm:px-6 sm:py-10">
-      <Unit badge={<h1>TempoTuner</h1>} controls={tabs}>
+    <main className="mx-auto w-full max-w-4xl px-2 py-4 sm:px-6 sm:py-10 short:px-2 short:pt-2">
+      <Unit nameTag="h1" controls={tabs}>
         <div role="tabpanel" id="panel-tuner" aria-labelledby="tab-tuner" hidden={activeTab !== "tuner"}>
           {activeTab === "tuner" && <Tuner />}
         </div>

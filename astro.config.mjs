@@ -3,9 +3,7 @@ import react from "@astrojs/react"
 import cascadeLayers from "@csstools/postcss-cascade-layers"
 import tailwindcss from "@tailwindcss/vite"
 
-// Michroma sets the badge and Barlow Semi Condensed everything else. The files
-// are downloaded at build time and served from this site, never hotlinked from
-// Google.
+// Downloaded at build time and served from this site, never hotlinked from Google.
 const googleFont = (name, cssVariable, weights) => ({
   provider: fontProviders.google(),
   name,
@@ -40,6 +38,5 @@ export default defineConfig({
   },
   fonts: [
     googleFont("Barlow Semi Condensed", "--font-barlow", [500, 600]),
-    googleFont("Michroma", "--font-michroma", [400]),
   ],
 })

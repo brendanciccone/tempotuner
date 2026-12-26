@@ -3,9 +3,9 @@ import { IN_TUNE_CENTS, METER_RANGE_CENTS } from "@/utils/note-utils"
 
 // The dial, in SVG units. The needle turns on a pivot below the window.
 const WIDTH = 340
-const HEIGHT = 186
-const PIVOT = { x: WIDTH / 2, y: 206 }
-const SCALE_RADIUS = 150
+const HEIGHT = 200
+const PIVOT = { x: WIDTH / 2, y: 220 }
+const SCALE_RADIUS = 164
 /** Needle travel either side of centre, in degrees. */
 const SWEEP = 45
 
@@ -24,6 +24,9 @@ const arc = (from: number, to: number, radius: number) => {
 
 const TICKS = Array.from({ length: 21 }, (_, index) => -METER_RANGE_CENTS + index * 5)
 const LABELS = [-50, -30, -10, 10, 30, 50]
+
+/** In dial units, so a smaller meter needs larger print. */
+const SCALE_PRINT = "text-[15px] narrow:text-[17px]"
 
 const LAMPS = [
   { status: "flat", label: "Flat", tone: "red" },
@@ -54,9 +57,16 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
   }
 
   return (
-    <div className="bezel p-2.5" aria-hidden="true">
-      <div className="dial text-dial-print" data-lit={isReading}>
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full">
+    // Beside the settings, the meter grows until both columns end level.
+    <div className="bezel flex flex-col p-2.5 md:max-h-74 md:flex-1 tablet:max-h-none short:max-h-none short:flex-none" aria-hidden="true">
+      <div className="dial flex flex-1 flex-col justify-end text-dial-print" data-lit={isReading}>
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full shrink-0 short:max-h-[calc(100vh-12rem)]">
+          <defs>
+            <linearGradient id="meter-hub" x2="0" y2="1">
+              <stop stopColor="var(--band-light)" />
+              <stop offset="0.5" stopColor="var(--band)" />
+            </linearGradient>
+          </defs>
           <path
             data-testid="in-tune-zone"
             d={arc(-IN_TUNE_CENTS, IN_TUNE_CENTS, SCALE_RADIUS + 5)}
@@ -88,18 +98,18 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
           {LABELS.map((at) => {
             const { x, y } = pointAt(at, SCALE_RADIUS + 23)
             return (
-              <text key={at} x={x} y={y + 4} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">
+              <text key={at} x={x} y={y + 5} textAnchor="middle" fontWeight={600} fill="currentColor" className={SCALE_PRINT}>
                 {Math.abs(at)}
               </text>
             )
           })}
-          <text x={52} y={140} textAnchor="middle" fontSize={26} fontWeight={600} fill="currentColor">
+          <text x={52} y={152} textAnchor="middle" fontSize={26} fontWeight={600} fill="currentColor">
             −
           </text>
-          <text x={WIDTH - 52} y={140} textAnchor="middle" fontSize={26} fontWeight={600} fill="currentColor">
+          <text x={WIDTH - 52} y={152} textAnchor="middle" fontSize={26} fontWeight={600} fill="currentColor">
             +
           </text>
-          <text x={WIDTH - 14} y={HEIGHT - 12} textAnchor="end" fontSize={14} fontWeight={600} fill="currentColor">
+          <text x={WIDTH - 14} y={HEIGHT - 12} textAnchor="end" fontWeight={600} fill="currentColor" className={SCALE_PRINT}>
             Cents
           </text>
           {/* The shadow is shifted outside the rotation, so it falls the same
@@ -108,13 +118,15 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
             <path d={NEEDLE} fill="currentColor" className={NEEDLE_CLASS} style={needleStyle} />
           </g>
           <path data-testid="needle" d={NEEDLE} className={cn(NEEDLE_CLASS, "fill-panel-red")} style={needleStyle} />
-          <circle cx={PIVOT.x} cy={PIVOT.y} r={34} className="fill-band" />
+          <circle cx={PIVOT.x} cy={PIVOT.y} r={34} fill="url(#meter-hub)" />
           <circle cx={PIVOT.x} cy={PIVOT.y} r={32.5} fill="none" strokeWidth={1.5} opacity={0.3} className="stroke-band-print" />
         </svg>
       </div>
-      <div className="flex justify-between px-2 pt-2.5 pb-0.5 text-base font-semibold">
+      {/* Three equal columns, so the middle one is centred under the needle
+          although the words either side of it differ in length. */}
+      <div className="grid grid-cols-3 px-2 pt-2.5 text-base font-semibold">
         {LAMPS.map(({ status, label, tone }) => (
-          <span key={status} className="flex items-center gap-2.5">
+          <span key={status} className="flex items-center gap-3 narrow:gap-2 first:justify-self-start last:justify-self-end [&:nth-child(2)]:justify-self-center">
             <span className="lamp" data-tone={tone} data-lit={tuningStatus === status} />
             {label}
           </span>

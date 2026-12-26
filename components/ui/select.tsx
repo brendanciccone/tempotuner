@@ -10,7 +10,7 @@ const SelectGroup = SelectPrimitive.Group
 const SelectValue = SelectPrimitive.Value
 
 const Triangle = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 10 6" aria-hidden="true" className={cn("w-2.5 fill-current", className)}>
+  <svg viewBox="0 0 10 6" aria-hidden="true" className={cn("w-2.5 shrink-0 fill-current", className)}>
     <path d="M0 0h10L5 6z" />
   </svg>
 )
@@ -44,8 +44,9 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position="popper"
       sideOffset={6}
+      align="end"
       className={cn(
-        "z-50 max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-desk bg-band text-band-print shadow-2xl",
+        "bezel z-50 max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] overflow-hidden border border-transparent forced-colors:border-[CanvasText]",
         className,
       )}
       {...props}
@@ -68,7 +69,7 @@ const SelectLabel = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Label
     ref={ref}
-    className={cn("px-3 pt-2 pb-1 text-sm font-semibold text-panel-mustard", className)}
+    className={cn("px-1.5 pt-2 pb-1 text-sm font-semibold text-panel-mustard", className)}
     {...props}
   />
 ))
@@ -81,14 +82,14 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "flex cursor-pointer items-center justify-between gap-4 rounded-sm px-3 py-2 text-base font-semibold outline-none select-none focus:bg-band-print focus:text-band",
+      "flex cursor-pointer items-center justify-between gap-4 rounded-sm px-1.5 py-2 text-base font-semibold outline-none select-none focus:bg-band-print focus:text-band",
       className,
     )}
     {...props}
   >
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
     <SelectPrimitive.ItemIndicator>
-      <span className="lamp block" data-lit="true" aria-hidden="true" />
+      <span className="lamp -mr-px block" data-lit="true" aria-hidden="true" />
     </SelectPrimitive.ItemIndicator>
   </SelectPrimitive.Item>
 ))

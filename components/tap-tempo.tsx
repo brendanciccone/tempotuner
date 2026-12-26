@@ -223,13 +223,13 @@ export default function TapTempo() {
   const readout = bpm === null ? "---" : String(bpm)
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className="grid gap-6 split:grid-cols-2">
       <Section title="Tap tempo" tone="red">
-        <div className="flex h-full flex-col gap-4">
-          <div className="lens flex items-end justify-between gap-4 px-5 py-4" data-testid="bpm-readout">
-            <SegmentDisplay value={readout.padStart(3)} className="h-20 sm:h-24" />
+        <div className="flex flex-1 flex-col gap-4">
+          <div className="lens flex items-baseline justify-between gap-4 px-5 py-4" data-testid="bpm-readout">
+            <SegmentDisplay value={readout.padStart(3)} className="h-20 narrow:h-16 sm:h-24" />
             <span className="sr-only">{readout}</span>
-            <span className="text-lg font-semibold">BPM</span>
+            <span className="text-lg leading-0 font-semibold">BPM</span>
           </div>
 
           {/* A real <button>, so focus and activation are the browser's. Its

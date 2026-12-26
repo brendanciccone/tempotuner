@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Sign } from "@/components/ui/sign"
 import { cn } from "@/lib/utils"
 import { resumeAudioContext } from "@/utils/audio-context"
 import {
@@ -408,22 +409,23 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
   // Calculate note durations based on current BPM
   const calculateNoteDurations = () => {
     // Base duration for a quarter note in milliseconds
-    // Use displayBpm, the exact tap tempo, which can fall outside the playable range
-    const quarterNote = Math.round(60000 / displayBpm)
+    // Use displayBpm, the exact tap tempo, which can fall outside the playable
+    // range. Each time is rounded once, at the end.
+    const quarterNote = 60000 / displayBpm
 
     return [
-      { name: "Whole note", duration: quarterNote * 4 },
-      { name: "Dotted half", duration: quarterNote * 3 },
-      { name: "Half note", duration: quarterNote * 2 },
-      { name: "Dotted quarter", duration: Math.round(quarterNote * 1.5) },
-      { name: "Quarter note", duration: quarterNote },
-      { name: "Dotted eighth", duration: Math.round(quarterNote * 0.75) },
-      { name: "Eighth note", duration: Math.round(quarterNote / 2) },
-      { name: "Triplet quarter", duration: Math.round((quarterNote * 2) / 3) },
-      { name: "Sixteenth note", duration: Math.round(quarterNote / 4) },
-      { name: "Triplet eighth", duration: Math.round(quarterNote / 3) },
-      { name: "32nd note", duration: Math.round(quarterNote / 8) },
-    ]
+      { name: "Whole note", beats: 4 },
+      { name: "Dotted half", beats: 3 },
+      { name: "Half note", beats: 2 },
+      { name: "Dotted quarter", beats: 1.5 },
+      { name: "Quarter note", beats: 1 },
+      { name: "Dotted eighth", beats: 0.75 },
+      { name: "Triplet quarter", beats: 2 / 3 },
+      { name: "Eighth note", beats: 1 / 2 },
+      { name: "Triplet eighth", beats: 1 / 3 },
+      { name: "Sixteenth note", beats: 1 / 4 },
+      { name: "32nd note", beats: 1 / 8 },
+    ].map(({ name, beats }) => ({ name, duration: Math.round(quarterNote * beats) }))
   }
 
   const noteDurations = calculateNoteDurations()
@@ -432,9 +434,10 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     <>
       <Section title="Metronome" tone="blue">
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-1">
+          {/* The dial carries its own margin, so it sits closer than the gap. */}
+          <div className="-mt-2 -mb-4 flex items-center justify-between">
             <Button size="icon" onClick={() => adjustBpm(-1)}>
-              <span aria-hidden="true">−</span>
+              <Sign of="minus" />
               <span className="sr-only">Decrease tempo</span>
             </Button>
             <Knob
@@ -447,7 +450,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
               aria-label="Tempo in beats per minute"
             />
             <Button size="icon" onClick={() => adjustBpm(1)}>
-              <span aria-hidden="true">+</span>
+              <Sign of="plus" />
               <span className="sr-only">Increase tempo</span>
             </Button>
           </div>
@@ -459,7 +462,9 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
             isCompoundMeter={isCompoundMeter}
           />
 
-          <div className="flex gap-3">
+          {/* On the grid of the step keys above, gap included: start takes three
+              quarters of the row and the meter one. */}
+          <div className={cn("flex", beatsPerMeasure > 9 ? "gap-1" : "gap-1.5")}>
             {/* The label stays put, as on a drum machine: the lamp and
                 aria-pressed carry the state. */}
             <Button
@@ -475,7 +480,13 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
             </Button>
 
             <Select value={timeSignature} onValueChange={handleTimeSignatureChange}>
-              <SelectTrigger className="w-24 shrink-0" aria-label="Time signature">
+              <SelectTrigger
+                className={cn(
+                  "shrink-0 px-2.5 narrow:w-20",
+                  beatsPerMeasure > 9 ? "w-[calc((100%-0.75rem)/4)]" : "w-[calc((100%-1.125rem)/4)]",
+                )}
+                aria-label="Time signature"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -497,7 +508,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
         </div>
       </Section>
 
-      <section className="md:col-span-2">
+      <section className="split:col-span-2">
         {/* The heading wraps the button, not the other way round: a <button>
             only accepts phrasing content, so an <h2> inside it is invalid and
             loses its heading semantics. */}
@@ -507,7 +518,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
             onClick={handleNotesToggle}
             aria-expanded={isNotesExpanded}
             aria-controls="delay-reverb-table"
-            className="key flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-base font-semibold"
+            className="key flex h-11 w-full cursor-pointer items-center justify-between gap-3 pr-2.5 pl-4 text-left text-base font-semibold"
           >
             Delay and reverb calculator
             <svg
@@ -521,22 +532,32 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
         </h2>
 
         <div id="delay-reverb-table" hidden={!isNotesExpanded} className="pt-4">
-          <table className="w-full border-collapse text-base">
-            <thead>
-              <tr className="border-b-2 border-print text-left">
-                <th className="py-1 pr-2 font-semibold">Note</th>
-                <th className="py-1 text-right font-semibold">Duration</th>
-              </tr>
-            </thead>
-            <tbody>
-              {noteDurations.map((note) => (
-                <tr key={note.name} className="border-b border-plate-shade">
-                  <td className="py-1.5 pr-2">{note.name}</td>
-                  <td className="py-1.5 text-right font-semibold tabular-nums">{note.duration} ms</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {/* Side by side on the columns above, and one list on a phone. */}
+          <div className="grid split:grid-cols-2 split:gap-x-6">
+            {[noteDurations.slice(0, 6), noteDurations.slice(6)].map((rows, index) => (
+              <table key={index} className="w-full border-collapse self-start text-base">
+                {/* As one list, only the first heading shows. The second is still
+                    there for screen readers, which meet two tables. */}
+                <thead>
+                  <tr className={cn("border-print text-left font-semibold", index > 0 ? "split:border-b-2" : "border-b-2")}>
+                    {["Note", "Duration"].map((heading) => (
+                      <th key={heading} className={cn("last:text-right", index > 0 ? "p-0 split:py-1" : "py-1")}>
+                        <span className={cn(index > 0 && "sr-only split:not-sr-only")}>{heading}</span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((note) => (
+                    <tr key={note.name} className="border-b border-plate-shade">
+                      <td className="py-1.5 pr-2">{note.name}</td>
+                      <td className="py-1.5 text-right font-semibold tabular-nums">{note.duration} ms</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ))}
+          </div>
           <p className="mt-3 text-print-soft">
             Times are for the current tempo, {displayBpm} BPM.
             {(displayBpm > MAX_METRONOME_BPM || displayBpm < MIN_METRONOME_BPM) &&

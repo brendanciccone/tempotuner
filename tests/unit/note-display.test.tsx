@@ -42,6 +42,30 @@ describe("note display", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Tune up")
   })
 
+  it("keeps the sharp or flat lit when the octave is shown", () => {
+    // The octave digit once took the flat's place, so E flat 4 read "E 4".
+    for (const note of [...NOTES_SHARP, ...NOTES_FLAT].filter((name) => name.length > 1)) {
+      const { container } = render(
+        <NoteDisplay note={`${note}4`} frequency={311.1} cents={0} tuningStatus="in-tune" />,
+      )
+      expect(container.querySelectorAll(".stroke-led"), note).toHaveLength(1)
+      const drawn = container.querySelector(".stroke-led path")?.getAttribute("d")
+      cleanup()
+
+      const { container: plain } = render(
+        <NoteDisplay note={note} frequency={311.1} cents={0} tuningStatus="in-tune" />,
+      )
+      expect(plain.querySelector(".stroke-led path")?.getAttribute("d"), note).toBe(drawn)
+      cleanup()
+    }
+  })
+
+  it("does not ask for a note while the app cannot hear one", () => {
+    render(<NoteDisplay note={null} frequency={null} cents={0} tuningStatus={null} idleText="Standby" />)
+
+    expect(screen.getByRole("status")).toHaveTextContent("Standby")
+  })
+
   it("asks for a note when nothing is heard", () => {
     render(<NoteDisplay note={null} frequency={null} cents={0} tuningStatus={null} />)
 

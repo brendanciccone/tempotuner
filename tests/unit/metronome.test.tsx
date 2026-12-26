@@ -452,6 +452,16 @@ describe("metronome accessibility", () => {
     expect(screen.getByRole("slider", { name: "Tempo in beats per minute" })).toBeInTheDocument()
   })
 
+  it("lists the delay times from longest to shortest, each rounded once", () => {
+    // The quarter note was rounded before it was multiplied, which put a whole
+    // note at 126 BPM on 1904 ms, and two triplets sat below shorter notes.
+    render(<Metronome bpm={126} onBpmChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole("button", { name: /calculator/i }))
+
+    const times = screen.getAllByText(/^\d+ ms$/).map((cell) => parseInt(cell.textContent ?? "", 10))
+    expect(times).toEqual([1905, 1429, 952, 714, 476, 357, 317, 238, 159, 119, 60])
+  })
+
   it("gives the calculator a level 2 heading, one below the h1 in app.tsx", () => {
     render(<Metronome bpm={120} onBpmChange={() => {}} />)
 

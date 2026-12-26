@@ -3,7 +3,10 @@ import { cn } from "@/lib/utils"
 /** Distance from one character to the next; each is drawn 60 wide. */
 const ADVANCE = 72
 const CELL_WIDTH = 60
-const CELL_HEIGHT = 100
+/** The segments reach from here to TOP_EDGE + CELL_HEIGHT, and the drawing is
+    cropped to them, so its box lines up with the text and symbols beside it. */
+const TOP_EDGE = 2
+const CELL_HEIGHT = 96
 /** Room for the slant, which leans the foot of the first character left. */
 const SLANT = 8
 const THICKNESS = 10
@@ -85,7 +88,7 @@ export const SegmentDisplay = ({ value, className }: SegmentDisplayProps) => {
   // (the glow) to a whole <svg>, not to a group inside one.
   const draw = (isLit: boolean) => (
     <svg
-      viewBox={`0 0 ${(value.length - 1) * ADVANCE + CELL_WIDTH + SLANT} ${CELL_HEIGHT}`}
+      viewBox={`0 ${TOP_EDGE} ${(value.length - 1) * ADVANCE + CELL_WIDTH + SLANT} ${CELL_HEIGHT}`}
       className={cn("h-24 w-auto overflow-visible [grid-area:1/1]", isLit ? "segments-lit" : "segments-off", className)}
     >
       <g transform={`translate(${SLANT} 0) skewX(-5)`}>

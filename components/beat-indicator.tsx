@@ -1,5 +1,6 @@
 import type * as React from "react"
 
+import { cn } from "@/lib/utils"
 import { accentForBeat } from "@/utils/metronome-timing"
 
 interface BeatIndicatorProps {
@@ -24,6 +25,7 @@ export const BeatIndicator = ({
   isPlaying,
   isCompoundMeter,
 }: BeatIndicatorProps): React.JSX.Element => {
+  const isCrowded = beatsPerMeasure > 9
   const beats = Array.from({ length: Math.max(0, beatsPerMeasure) }, (_, index) => index)
 
   return (
@@ -31,7 +33,7 @@ export const BeatIndicator = ({
       {/* Hidden from assistive tech on purpose: a live region here would
           announce a new beat several times a second. The line below says the
           same once. */}
-      <div data-testid="beat-row" className="flex gap-1.5" aria-hidden="true">
+      <div data-testid="beat-row" className={cn("flex", isCrowded ? "gap-1" : "gap-1.5")} aria-hidden="true">
         {beats.map((index) => {
           const isCurrent = isPlaying && index === currentBeat
           return (
@@ -41,7 +43,10 @@ export const BeatIndicator = ({
                 data-testid="beat-cell"
                 data-accent={accentForBeat(index, isCompoundMeter)}
                 data-lit={isCurrent}
-                className="step flex h-10 w-full items-center justify-center text-base font-semibold tabular-nums"
+                className={cn(
+                  "step flex h-10 w-full items-center justify-center font-semibold tabular-nums",
+                  isCrowded ? "text-sm narrow:text-xs" : "text-base",
+                )}
               >
                 {index + 1}
               </div>

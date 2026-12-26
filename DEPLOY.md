@@ -18,7 +18,7 @@ A merge to `main` builds and deploys. A pull request builds a Worker Preview wit
 
 Workers Builds reads the Node version from `.node-version` (`24`); Astro needs 22.23.4 or later. The pnpm version comes from `packageManager` in `package.json`.
 
-The build downloads the two webfonts (Barlow Semi Condensed, Michroma) from Google Fonts and self-hosts them under `/_astro/fonts/`, so the build machine needs to reach `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`. Visitors' browsers never contact Google.
+The build downloads the webfont (Barlow Semi Condensed) from Google Fonts and self-hosts it under `/_astro/fonts/`, so the build machine needs to reach `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`. Visitors' browsers never contact Google.
 
 ## Manual deploy (owner only)
 

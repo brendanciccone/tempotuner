@@ -16,30 +16,25 @@ export default function Tuner() {
   const tuningStatus = isReading ? state.tuningStatus : null
   const note = isReading ? (state.showOctave ? state.currentNote : state.currentNoteWithoutOctave) : null
 
+  // The display must not ask for a note the app cannot hear.
+  let idleText: string | undefined
+  if (state.error) idleText = "Not listening"
+  else if (state.needsUserGesture) idleText = "Standby"
+  else if (state.isInitializing) idleText = "Starting"
+
   return (
-    <div className="grid gap-6 md:grid-cols-[1.15fr_1fr]">
-      <Section title="Chromatic tuner" tone="green">
+    // On an upright tablet the meter takes the full width, with the readout and
+    // the settings side by side under it.
+    <div className="grid gap-6 split:grid-cols-2">
+      <Section title="Chromatic tuner" tone="green" className="tablet:col-span-2">
         <TuningIndicator cents={state.cents} tuningStatus={tuningStatus} />
       </Section>
 
-      <div className="flex min-w-0 flex-col gap-5">
-        <NoteDisplay
-          note={note}
-          frequency={isReading ? state.displayFrequency : null}
-          cents={state.cents}
-          tuningStatus={tuningStatus}
-        />
-
-        {state.isInitializing && !state.error && !state.needsUserGesture && (
-          <p className="flex items-center justify-center gap-3" role="status">
-            <span className="lamp lamp-blink" data-lit="true" aria-hidden="true" />
-            Waiting for the microphone
-          </p>
-        )}
-
-        {/* Autoplay rules hold audio until the page has had a user gesture. */}
+      <div className="flex min-w-0 flex-col gap-6 tablet:contents">
+        {/* What is stopping the tuner comes first. Autoplay rules hold audio
+            until the page has had a user gesture. */}
         {state.needsUserGesture && !state.error && (
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-2 tablet:col-span-2">
             <Button variant="dark" onClick={() => void actions.startWithGesture()} className="w-full">
               <span className="lamp lamp-blink" data-lit="true" aria-hidden="true" />
               Tap to start tuner
@@ -49,13 +44,21 @@ export default function Tuner() {
         )}
 
         {state.error && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 tablet:col-span-2">
             <Fault>{state.error}</Fault>
             <Button onClick={() => void actions.retry()}>
               Try again<span className="sr-only">, retry microphone access</span>
             </Button>
           </div>
         )}
+
+        <NoteDisplay
+          note={note}
+          frequency={isReading ? state.displayFrequency : null}
+          cents={state.cents}
+          tuningStatus={tuningStatus}
+          idleText={idleText}
+        />
 
         <TunerSettings
           referenceFreq={state.referenceFreq}

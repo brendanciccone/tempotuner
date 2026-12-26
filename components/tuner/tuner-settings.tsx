@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Section } from "@/components/ui/section"
+import { Sign } from "@/components/ui/sign"
 import { Switch } from "@/components/ui/switch"
 import { DEFAULT_A4_FREQ, MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
 
@@ -48,13 +49,13 @@ export function TunerSettings({
         <ToggleRow id="notation-toggle" label="Use flats" checked={useFlats} onToggle={onToggleNotation} />
         <ToggleRow id="octave-toggle" label="Show octave" checked={showOctave} onToggle={onToggleOctaveDisplay} />
 
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-base font-semibold" id="reference-freq-label">
             A4 reference
           </span>
-          <div className="flex items-center gap-2" role="group" aria-labelledby="reference-freq-label">
+          <div className="ml-auto flex items-center gap-2 narrow:w-full" role="group" aria-labelledby="reference-freq-label">
             <Button size="icon" onClick={() => onAdjustReferenceFreq(-0.5)} disabled={referenceFreq <= MIN_A4_FREQ}>
-              <span aria-hidden="true">−</span>
+              <Sign of="minus" />
               <span className="sr-only">Decrease reference frequency</span>
             </Button>
             {/* Live, because the − and + keys carry fixed labels: without this
@@ -62,12 +63,12 @@ export function TunerSettings({
             <div
               aria-live="polite"
               aria-atomic="true"
-              className="lens flex h-11 w-24 items-center justify-center text-base font-semibold whitespace-nowrap tabular-nums"
+              className="lens flex h-11 w-24 items-center narrow:flex-1 justify-center text-base font-semibold whitespace-nowrap tabular-nums"
             >
               {referenceFreq.toFixed(1)} Hz
             </div>
             <Button size="icon" onClick={() => onAdjustReferenceFreq(0.5)} disabled={referenceFreq >= MAX_A4_FREQ}>
-              <span aria-hidden="true">+</span>
+              <Sign of="plus" />
               <span className="sr-only">Increase reference frequency</span>
             </Button>
           </div>

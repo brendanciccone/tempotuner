@@ -82,8 +82,8 @@ export const Knob = ({
   for (let at = min; at <= max; at += tickStep) ticks.push(at)
 
   return (
-    <div className="relative h-48 w-48">
-      <svg viewBox="-94 -94 188 188" aria-hidden="true" className="absolute inset-0 text-print">
+    <div className="relative h-48 w-48 shrink-0 narrow:h-36 narrow:w-36">
+      <svg viewBox="-94 -94 188 188" aria-hidden="true" className="absolute inset-0 overflow-visible text-print">
         {ticks.map((at) => {
           const isMark = marks.includes(at)
           return (
@@ -101,12 +101,16 @@ export const Knob = ({
         })}
         {marks.map((at) => {
           const radians = (angleOf(at) * Math.PI) / 180
+          const [x, y] = [Math.sin(radians), -Math.cos(radians)]
+          // At the sides a number hangs from its near edge, so two and three
+          // digits sit equally far from their ticks.
+          const isAtSide = Math.abs(x) > 0.5
           return (
             <text
               key={at}
-              x={Math.sin(radians) * (RADIUS + 23)}
-              y={-Math.cos(radians) * (RADIUS + 19) + 4.5}
-              textAnchor="middle"
+              x={x * (RADIUS + (isAtSide ? 14 : 23))}
+              y={y * (RADIUS + (isAtSide ? 14 : 19)) + 4.5}
+              textAnchor={isAtSide ? (x < 0 ? "end" : "start") : "middle"}
               fontSize={13}
               fontWeight={600}
               fill="currentColor"
@@ -128,7 +132,7 @@ export const Knob = ({
         onPointerUp={handleRelease}
         onLostPointerCapture={handleRelease}
         onKeyDown={handleKeyDown}
-        className="knob absolute inset-[21%] cursor-grab touch-none select-none active:cursor-grabbing"
+        className="knob absolute inset-10 narrow:inset-[31px] cursor-grab touch-none select-none active:cursor-grabbing"
       >
         <div data-testid="knob-cap" className="knob-cap h-full w-full" style={{ transform: `rotate(${angleOf(value)}deg)` }}>
           <span className="knob-pointer" />

@@ -2,9 +2,9 @@ import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 const TONES = {
-  red: "bg-panel-red",
-  blue: "bg-panel-blue",
-  green: "bg-panel-green",
+  red: "bg-panel-red forced-colors:text-[Canvas]",
+  blue: "bg-panel-blue forced-colors:text-[Canvas]",
+  green: "bg-panel-green forced-colors:text-[HighlightText]",
 } as const
 
 interface SectionProps {
@@ -19,12 +19,12 @@ export const Section = ({ title, tone, className, children }: SectionProps) => (
   <section className={cn("flex min-w-0 flex-col", className)}>
     <h2
       className={cn(
-        "inlay rounded-sm px-3 py-0.5 text-center text-sm font-semibold text-band-print forced-colors:text-[Canvas]",
+        "inlay rounded-sm px-3 py-0.5 text-center text-sm font-semibold text-band-print",
         TONES[tone],
       )}
     >
       {title}
     </h2>
-    <div className="flex-1 pt-4">{children}</div>
+    <div className="flex flex-1 flex-col pt-4">{children}</div>
   </section>
 )
