@@ -476,7 +476,14 @@ describe("tap tempo keyboard input", () => {
 describe("tap tempo readout", () => {
   it("shrinks a reading too long for the panel instead of spilling out of it", () => {
     render(<TapTempo />)
-    for (const drawing of screen.getByTestId("bpm-readout").querySelectorAll("svg")) {
+    fireEvent.keyDown(window, { key: "a" })
+    vi.advanceTimersByTime(1)
+    fireEvent.keyDown(window, { key: "a" })
+    expect(getBpm()).toBe("60000")
+
+    const drawings = screen.getByTestId("bpm-readout").querySelectorAll("svg")
+    expect(drawings).toHaveLength(2)
+    for (const drawing of drawings) {
       expect(drawing).toHaveClass("max-w-full")
       expect(drawing.parentElement).toHaveClass("min-w-0")
     }

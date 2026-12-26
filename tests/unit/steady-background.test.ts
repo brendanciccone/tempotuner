@@ -87,11 +87,13 @@ describe("SteadyBackground: hum", () => {
     expect(always(feed(MEMORY_MS / 2, HUM * 2.2))).toBe(true)
   })
 
-  it("stays hidden while a fan's speed wanders", () => {
+  // Regression: a drift of a quarter semitone made it a new tone, and it showed
+  // for a minute.
+  it("stays hidden while a fan warms up and its pitch drifts", () => {
     const { feed } = listen()
-    const fan = (t: number) => 420 * 2 ** ((30 * Math.sin((2 * Math.PI * t) / 60000)) / 1200)
-    feed(LEARN_MS, HUM, fan)
-    expect(always(feed(MEMORY_MS * 2, HUM, (t) => fan(t + LEARN_MS)))).toBe(true)
+    feed(LEARN_MS, HUM, 420)
+    const drifting = (t: number) => 420 * 2 ** ((40 * Math.min(1, t / 60000)) / 1200)
+    expect(always(feed(MEMORY_MS * 1.5, HUM, drifting))).toBe(true)
   })
 
   it("is hidden when it throbs, as two fans together do", () => {
@@ -189,6 +191,17 @@ describe("SteadyBackground: soft notes", () => {
     const { feed } = listen()
     feed(LEARN_MS, HUM, 440)
     expect(never(feed(5000, HUM, 440 * ratio))).toBe(true)
+  })
+
+  // The closest notes come to mains hum: 35 cents in Europe, 49 in America.
+  it.each([
+    ["a bass G over 100 Hz hum", 100, 97.999],
+    ["a low B over 60 Hz hum", 60, 61.735],
+  ])("shows %s", (_, hum, note) => {
+    const { feed } = listen()
+    feed(LEARN_MS, HUM, hum)
+    expect(never(feed(20000, HUM * 1.7, note))).toBe(true)
+    expect(always(feed(1000, HUM, hum))).toBe(true)
   })
 
   // Regression: a soft note held over hum was learned as hum when it ended, and

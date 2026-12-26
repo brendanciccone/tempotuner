@@ -26,8 +26,12 @@ const ROOM_RATIO = 1.41
 /** How far above the hum a tone at the hum's own pitch has to be to be a note (5 dB). */
 const NOTE_RATIO = 1.8
 
-/** How far apart two readings of one tone can be: a fan wanders, and noise shifts faint hum a little. */
-const SAME_TONE_CENTS = 50
+/**
+ * How far apart two readings of one tone can be: a fan wanders, and noise shifts
+ * faint hum a little. Mains hum is 35 cents or more from the nearest note, so a
+ * bass G over 100 Hz hum and a low B over 60 Hz hum are still notes.
+ */
+const SAME_TONE_CENTS = 30
 
 /** The longest a frame can stand for, in ms, however long ago the last one was. */
 const MAX_FRAME_MS = 100
@@ -82,7 +86,8 @@ export class SteadyBackground {
     if (heard < BACKGROUND_AFTER_MS || heard <= totalDuration(room) / 2) return false
 
     // The pitch is hum, but a note can share it. Hum may also get louder, as when
-    // the microphone moves nearer, so only the last few seconds set its level.
+    // the microphone moves nearer, so only the last few seconds set its level. A
+    // soft note held at the hum's own pitch for longer sounds just the same.
     const lately = this.frames.filter(({ at }) => now - at <= BACKGROUND_AFTER_MS)
     return level <= quietestMoment(lately) * NOTE_RATIO
   }
