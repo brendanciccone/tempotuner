@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/tuner.png" width="270" alt="The tuner on a phone: the needle meter above the LED readout, showing A in tune">
+  <img src="docs/screenshots/tuner.png" width="270" alt="The tuner on a phone set to guitar: the needle meter and LED readout show the A string in tune, above a key for each string">
   <img src="docs/screenshots/tempo.png" width="270" alt="Tap tempo on a phone at 120 BPM, with the metronome running on beat two">
   <img src="docs/screenshots/calculator.png" width="270" alt="The delay and reverb calculator on a phone, with note lengths at 120 BPM in milliseconds">
 </p>
