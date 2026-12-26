@@ -10,8 +10,12 @@ import { SteadyBackground } from "@/utils/steady-background"
 
 // Timing constants
 const SIGNAL_HOLD_TIME = 600 // ms to hold display after signal drops (longer hold feels less jumpy)
-/** How long the end of a reference tone can linger in the room and the frame, in ms. */
-const TONE_TAIL_MS = 400
+/**
+ * How long the end of a reference tone can go on reaching the microphone, in
+ * ms: its fade, the analysis frame, and up to 0.4s of delay in a Bluetooth
+ * speaker.
+ */
+const TONE_TAIL_MS = 700
 const ANALYSIS_INTERVAL = 35 // ms between analyses (~28 fps, feeds EMA smoother more frequently)
 
 export interface TunerState {
@@ -186,6 +190,8 @@ export function useTuner(isPaused = false): [TunerState, TunerActions] {
     pausedUntilRef.current = Infinity
     return () => {
       pausedUntilRef.current = Date.now() + TONE_TAIL_MS
+      // What it heard before the tone, and shown until the next reading.
+      setLevel(0)
       resetDisplay()
     }
   }, [isPaused, resetDisplay])

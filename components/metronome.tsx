@@ -283,7 +283,6 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
         clicksInBeatRef.current,
         beatsPerMeasureRef.current,
       )
-      if (positionRef.current.click === 0) clicksInBeatRef.current = clicksPerBeatRef.current
     }
 
     const missed = missedClicks(
@@ -295,8 +294,12 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
 
     while (nextNoteTimeRef.current < horizon) {
       const { beat, click } = positionRef.current
-      if (click === 0) playBeat(audioContext, beat, nextNoteTimeRef.current)
-      else playVoice(audioContext, SUBDIVISION_VOICE, nextNoteTimeRef.current, SUBDIVISION_CLICK_S)
+      if (click === 0) {
+        clicksInBeatRef.current = clicksPerBeatRef.current
+        playBeat(audioContext, beat, nextNoteTimeRef.current)
+      } else {
+        playVoice(audioContext, SUBDIVISION_VOICE, nextNoteTimeRef.current, SUBDIVISION_CLICK_S)
+      }
       moveOn(1)
     }
 
@@ -383,7 +386,6 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     // is frozen until resume() lands, so the delay is measured from wherever
     // the clock restarts.
     positionRef.current = { beat: 0, click: 0 }
-    clicksInBeatRef.current = clicksPerBeat
     setCurrentBeat(NO_BEAT)
     nextNoteTimeRef.current = audioContext.currentTime + START_DELAY_S
 

@@ -139,7 +139,7 @@ export class NoteDetector {
     const medianFrequency = getMedianFrequency(this.frequencyBuffer)
 
     // Determine the note from median frequency
-    const noteInfo = findTarget(medianFrequency, referenceFreq, useFlats, instrument)
+    const noteInfo = findTarget(medianFrequency, referenceFreq, useFlats, instrument, this.lastValidNoteInfo?.note)
 
     // Confidence based on buffer fill
     const confidence = this.frequencyBuffer.length / this.bufferSize

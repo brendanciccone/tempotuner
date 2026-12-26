@@ -20,6 +20,9 @@ class MockAudioContext {
   currentTime = 0
   destination = {}
   oscillators: MockOscillator[] = []
+  /** The gain each oscillator was last told to hold, before its fade. */
+  levels = () => this.gains.map(({ setValueAtTime }) => setValueAtTime.mock.lastCall)
+  private gains: { setValueAtTime: ReturnType<typeof vi.fn> }[] = []
   waves: number[] = []
   setState = (state: string) => {
     this.state = state
@@ -41,11 +44,12 @@ class MockAudioContext {
     this.oscillators.push(oscillator)
     return oscillator
   }
-  createGain = () => ({
-    gain: { value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), cancelScheduledValues: vi.fn() },
-    connect: vi.fn(),
-    disconnect: vi.fn(),
-  })
+  createGain = () => {
+    // 1 is what browsers report until something has been played through it.
+    const gain = { value: 1, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), cancelScheduledValues: vi.fn() }
+    this.gains.push(gain)
+    return { gain, connect: vi.fn(), disconnect: vi.fn() }
+  }
   constructor() {
     MockAudioContext.instances.push(this)
   }
@@ -110,6 +114,59 @@ describe("useReferenceTone", () => {
     expect(result.current.toneError).toBeNull()
   })
 
+  it("lets a tone go from the level it had reached, silent if the sound had yet to open", async () => {
+    const { result } = renderHook(() => useReferenceTone(440))
+    await press(() => result.current.toggleTone(LOW_E, true))
+    const [context] = MockAudioContext.instances
+    await press(() => result.current.toggleTone(A, true))
+    expect(context.levels()[0]).toEqual([0, 0])
+
+    context.currentTime = 0.01
+    await press(() => result.current.toggleTone(LOW_E, true))
+    expect(context.levels()[1]).toEqual([expect.closeTo(0.175, 5), 0.01])
+
+    context.currentTime = 2
+    await press(() => result.current.toggleTone(LOW_E, true))
+    expect(context.levels()[2]).toEqual([0.35, 2])
+  })
+
+  it("waits for a sound output that opens slowly", async () => {
+    MockAudioContext.canRun = false
+    const { result } = renderHook(() => useReferenceTone(440))
+    await press(() => result.current.toggleTone(A, true))
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(result.current).toMatchObject({ playingNote: "A2", toneError: null })
+
+    const [context] = MockAudioContext.instances
+    await act(async () => context.setState("running"))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(result.current).toMatchObject({ playingNote: "A2", toneError: null })
+    expect(context.suspend).not.toHaveBeenCalled()
+  })
+
+  it("does not take its own parking for a phone call when the next press comes first", async () => {
+    const { result } = renderHook(() => useReferenceTone(440))
+    await press(() => result.current.toggleTone(A, true))
+    const [context] = MockAudioContext.instances
+    // The browser gets round to both requests a moment after they are made.
+    context.suspend.mockImplementation(async () => {
+      setTimeout(() => context.setState("suspended"), 10)
+    })
+    context.resume.mockImplementation(() => {
+      setTimeout(() => context.setState("running"), 30)
+      return new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    await press(() => result.current.toggleTone(A, true))
+    await act(() => vi.advanceTimersByTimeAsync(205))
+    await press(() => result.current.toggleTone(LOW_E, true))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(context.suspend).toHaveBeenCalledTimes(1)
+    expect(result.current).toMatchObject({ playingNote: "E2", toneError: null })
+
+    await act(async () => context.setState("interrupted"))
+    expect(result.current.playingNote).toBeNull()
+  })
+
   it("gives a low string the harmonics a phone speaker can play", async () => {
     const { result } = renderHook(() => useReferenceTone(440))
     await press(() => result.current.toggleTone(INSTRUMENTS.bass.strings[0], true))
@@ -146,7 +203,7 @@ describe("useReferenceTone", () => {
     MockAudioContext.canRun = false
     await press(() => result.current.toggleTone(A, true))
     expect(result.current.toneError).toBeNull()
-    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await act(() => vi.advanceTimersByTimeAsync(6000))
     expect(result.current.playingNote).toBeNull()
     expect(result.current.toneError).toMatch(/couldn't play/i)
   })

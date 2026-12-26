@@ -32,6 +32,26 @@ describe("findTarget", () => {
     expect(findTarget(shift(110, -260), 440, false, "guitar").note).toBe("E2")
   })
 
+  it("stays with the string on the readout until another is clearly nearer", () => {
+    // A3, halfway between the G and B strings.
+    for (const cents of [-10, 0, 10]) {
+      expect(findTarget(shift(220, cents), 440, false, "guitar", "G3").note).toBe("G3")
+      expect(findTarget(shift(220, cents), 440, false, "guitar", "B3").note).toBe("B3")
+    }
+    expect(findTarget(shift(220, 20), 440, false, "guitar", "G3").note).toBe("B3")
+    expect(findTarget(shift(220, -20), 440, false, "guitar", "B3").note).toBe("G3")
+  })
+
+  it.each([
+    ["guitar", "G4", 391.995],
+    ["guitar", "C#2", 69.296],
+    ["bass", "A#2", 116.541],
+    ["bass", "C#1", 34.648],
+  ] as const)("on %s, reads %s the same a few cents either way", (instrument, _, frequency) => {
+    const notes = [-3, 0, 3].map((cents) => findTarget(shift(frequency, cents), 440, false, instrument).note)
+    expect(new Set(notes).size).toBe(1)
+  })
+
   it("goes back to the nearest note far from every string", () => {
     expect(findTarget(659.26, 440, false, "guitar")).toMatchObject({ note: "E5", tuningStatus: "in-tune" })
   })

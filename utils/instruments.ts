@@ -42,30 +42,43 @@ export const stringFrequency = ({ semitonesFromA4 }: StringNote, referenceFreq: 
 /**
  * How far from a string a note can be and still be read as that string gone
  * out of tune, in cents. Neighbouring strings are 400 or 500 apart, so this
- * covers everything between them; further out it is some other note.
+ * covers everything between them; further out it is some other note. It ends
+ * halfway between two semitones, so a note in tune is never on the edge.
  */
-const STRING_REACH_CENTS = 300
+const STRING_REACH_CENTS = 350
+
+/**
+ * How much nearer another string has to be to take over from the one on the
+ * readout, in cents. A3 is exactly halfway between the G and B strings, and
+ * the cent or two a plucked string drifts would flip the arrow back and forth.
+ */
+const STRING_SWITCH_CENTS = 30
 
 /**
  * What to read a pitch against: with an instrument chosen the nearest of its
  * strings, so a low E gone two semitones flat reads "E, tune up" rather than a
  * D in tune, and otherwise the nearest note.
+ *
+ * @param current the note on the readout, such as "G3"
  */
 export const findTarget = (
   frequency: number,
   referenceFreq: number,
   useFlats: boolean,
   instrument: InstrumentId,
+  current?: string,
 ): NoteInfo => {
   const closest = findClosestNote(frequency, referenceFreq, useFlats)
   if (instrument === "any") return closest
 
   const centsFrom = (string: StringNote) => 1200 * Math.log2(frequency / stringFrequency(string, referenceFreq))
+  const distance = (string: StringNote) =>
+    Math.abs(centsFrom(string)) - (string.note === current ? STRING_SWITCH_CENTS : 0)
   const nearest = INSTRUMENTS[instrument].strings.reduce<StringNote>(
-    (best, string) => (Math.abs(centsFrom(string)) < Math.abs(centsFrom(best)) ? string : best),
+    (best, string) => (distance(string) < distance(best) ? string : best),
     INSTRUMENTS[instrument].strings[0],
   )
-  if (Math.abs(centsFrom(nearest)) > STRING_REACH_CENTS) return closest
+  if (distance(nearest) > STRING_REACH_CENTS) return closest
 
   const target = findClosestNote(stringFrequency(nearest, referenceFreq), referenceFreq, useFlats)
   const cents = Math.round(centsFrom(nearest))

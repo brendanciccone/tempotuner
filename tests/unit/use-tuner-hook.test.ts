@@ -401,9 +401,11 @@ describe("useTuner", () => {
     expect(result.current[0]).toMatchObject({ signalDetected: false, inputLevel: 0 })
 
     rerender({ paused: false })
-    expect(result.current[0].currentNote).toBeNull()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 250)))
-    expect(result.current[0].currentNote).toBeNull()
+    // Neither what the microphone heard before the tone, nor the tone as it
+    // comes back late from a Bluetooth speaker.
+    expect(result.current[0]).toMatchObject({ currentNote: null, inputLevel: 0 })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+    expect(result.current[0]).toMatchObject({ currentNote: null, inputLevel: 0 })
     await waitFor(() => expect(result.current[0].currentNote).toBe("A4"), { timeout: 3000 })
 
     unmount()

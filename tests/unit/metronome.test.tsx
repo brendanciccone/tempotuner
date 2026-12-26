@@ -458,6 +458,18 @@ describe("metronome scheduling", () => {
     expect(times.slice(0, 6)).toEqual([0.1, 0.35, 0.6, 0.85, 1.1, 2.1])
   })
 
+  it("does not make a finer split wait out a whole beat more", () => {
+    renderMetronome(60)
+    toggle()
+    const context = onlyContext()
+    for (let i = 0; i < 6; i++) advanceClock(context, 0.05)
+    act(() => setSetting("clicksPerBeat", 4))
+    for (let i = 0; i < 40; i++) advanceClock(context, 0.05)
+
+    const times = context.oscillators.map((osc) => Number(osc.start.mock.calls[0][0].toFixed(3)))
+    expect(times.slice(0, 6)).toEqual([0.1, 1.1, 1.35, 1.6, 1.85, 2.1])
+  })
+
   it("starts a new meter on its downbeat, once the split beat has played out", () => {
     setSetting("clicksPerBeat", 2)
     renderMetronome(60)

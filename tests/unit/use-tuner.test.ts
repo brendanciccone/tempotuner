@@ -662,6 +662,15 @@ describe("NoteDetector", () => {
     }
   })
 
+  it("keeps to one string for a note halfway between two, as its pitch settles", () => {
+    const detector = new NoteDetector()
+    // A3 on a guitar: a plucked string starts sharp and settles flat.
+    const shown = Array.from({ length: 60 }, (_, i) => 3 - 4.5 * (i / 59)).map(
+      (cents) => detector.detectNote(220 * 2 ** (cents / 1200), 440, false, "guitar")?.note,
+    )
+    expect(new Set(shown.filter(Boolean)).size).toBe(1)
+  })
+
   it("shows a first note after four steady readings", () => {
     const detector = new NoteDetector()
     const readings = [110, 110.4, 109.8, 110.1].map((hz) => detector.detectNote(hz, 440, false)?.note ?? null)

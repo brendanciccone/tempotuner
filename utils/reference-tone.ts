@@ -9,6 +9,12 @@ const RELEASE_S = 0.06
 const PARK_AFTER_MS = 200
 
 /**
+ * A sound output can take seconds to open, a sleeping Bluetooth speaker for
+ * one. The key stays down that long, and the tone starts when the output does.
+ */
+const START_TIMEOUT_MS = 5000
+
+/**
  * A phone speaker plays next to nothing under about 300Hz, so a pure low E
  * would be silent. The ear hears the note from its harmonics, so each tone
  * carries them up to here.
@@ -26,8 +32,10 @@ const toneWave = (context: AudioContext, frequency: number): PeriodicWave => {
 /** A steady tone to tune to by ear. */
 export class ReferenceTone {
   private context: AudioContext | null = null
-  private voice: { oscillator: OscillatorNode; gain: GainNode } | null = null
+  private voice: { oscillator: OscillatorNode; gain: GainNode; startTime: number } | null = null
   private parkTimer: number | undefined
+  /** True from our own suspend() until the state change it causes. */
+  private isParking = false
   private readonly onStopped: () => void
 
   /** @param onStopped told when the tone ends for any reason but stop(): blocked audio, a phone call */
@@ -48,18 +56,19 @@ export class ReferenceTone {
     oscillator.setPeriodicWave(toneWave(context, frequency))
     oscillator.frequency.value = frequency
     const gain = context.createGain()
-    gain.gain.setValueAtTime(0, context.currentTime)
-    gain.gain.linearRampToValueAtTime(LEVEL, context.currentTime + ATTACK_S)
+    const startTime = context.currentTime
+    gain.gain.setValueAtTime(0, startTime)
+    gain.gain.linearRampToValueAtTime(LEVEL, startTime + ATTACK_S)
     oscillator.connect(gain)
     gain.connect(context.destination)
     oscillator.onended = () => gain.disconnect()
     oscillator.start()
 
-    const voice = { oscillator, gain }
+    const voice = { oscillator, gain, startTime }
     this.voice = voice
     // Called even on a running context: a park from the last stop may still be
     // on its way, and resume() queues behind it.
-    void resumeAudioContext(context).then((isRunning) => {
+    void resumeAudioContext(context, START_TIMEOUT_MS).then((isRunning) => {
       if (!isRunning && this.voice === voice) this.end()
     })
   }
@@ -75,6 +84,7 @@ export class ReferenceTone {
     // A running context keeps the audio device open, which costs battery.
     window.clearTimeout(this.parkTimer)
     this.parkTimer = window.setTimeout(() => {
+      this.isParking = true
       this.context?.suspend().catch(() => {})
     }, PARK_AFTER_MS)
   }
@@ -92,10 +102,13 @@ export class ReferenceTone {
     const context = new AudioContextClass()
     let hasRun = false
     context.onstatechange = () => {
+      const wasParking = this.isParking
+      this.isParking = false
       if (context.state === "running") hasRun = true
       // Interrupted by the system. A tone that came back by itself after a
-      // phone call would startle, so it ends here.
-      else if (hasRun && this.voice && this.context === context) this.end()
+      // phone call would startle, so it ends here. Our own park can also land
+      // after the next tone has started, and that one goes on.
+      else if (hasRun && !wasParking && this.voice && this.context === context) this.end()
     }
     return context
   }
@@ -107,11 +120,14 @@ export class ReferenceTone {
 
   private release(): void {
     if (!this.voice || !this.context) return
-    const { oscillator, gain } = this.voice
+    const { oscillator, gain, startTime } = this.voice
     this.voice = null
     const now = this.context.currentTime
+    // Worked out, not read from gain.gain.value: until the clock has moved that
+    // is 1, the node's default, and a tone let go so early came out as a burst.
+    const level = LEVEL * Math.min(1, (now - startTime) / ATTACK_S)
     gain.gain.cancelScheduledValues(now)
-    gain.gain.setValueAtTime(gain.gain.value, now)
+    gain.gain.setValueAtTime(level, now)
     gain.gain.linearRampToValueAtTime(0, now + RELEASE_S)
     oscillator.stop(now + RELEASE_S)
   }
