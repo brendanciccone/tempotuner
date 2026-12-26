@@ -19,12 +19,12 @@ const needleAngle = (container: HTMLElement): number => {
  */
 const zoneBounds = (container: HTMLElement): { from: number; to: number } => {
   const d = container.querySelector("[data-testid='in-tune-zone']")?.getAttribute("d")
-  const needle = container.querySelector("[data-testid='needle']")
+  const needle = container.querySelector<SVGElement>("[data-testid='needle']")
   const ends = /^M ([\d.]+) ([\d.]+) A .* ([\d.]+) ([\d.]+)$/.exec(d ?? "")
-  if (!ends || !needle) throw new Error("zone not found")
+  const pivot = /^([\d.]+)px ([\d.]+)px$/.exec(needle?.style.transformOrigin ?? "")
+  if (!ends || !pivot) throw new Error("zone or pivot not found")
 
-  const pivotX = Number(needle.getAttribute("x1"))
-  const pivotY = Number(needle.getAttribute("y1"))
+  const [pivotX, pivotY] = [Number(pivot[1]), Number(pivot[2])]
   const angleTo = (x: string, y: string) => (Math.atan2(Number(x) - pivotX, pivotY - Number(y)) * 180) / Math.PI
   return { from: angleTo(ends[1], ends[2]), to: angleTo(ends[3], ends[4]) }
 }

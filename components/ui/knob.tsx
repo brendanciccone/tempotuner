@@ -1,5 +1,4 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react"
-import { cn } from "@/lib/utils"
 
 /** Full travel, in degrees either side of straight up. */
 const SWEEP = 135
@@ -20,7 +19,6 @@ interface KnobProps {
   tickStep: number
   "aria-label": string
   "aria-valuetext"?: string
-  className?: string
 }
 
 /**
@@ -35,7 +33,6 @@ export const Knob = ({
   onValueChange,
   marks,
   tickStep,
-  className,
   ...aria
 }: KnobProps) => {
   const dragRef = useRef<{ pointerId: number; x: number; y: number; value: number } | null>(null)
@@ -85,7 +82,7 @@ export const Knob = ({
   for (let at = min; at <= max; at += tickStep) ticks.push(at)
 
   return (
-    <div className={cn("relative aspect-square w-44", className)}>
+    <div className="relative h-48 w-48">
       <svg viewBox="-94 -94 188 188" aria-hidden="true" className="absolute inset-0 text-print">
         {ticks.map((at) => {
           const isMark = marks.includes(at)
@@ -131,10 +128,10 @@ export const Knob = ({
         onPointerUp={handleRelease}
         onLostPointerCapture={handleRelease}
         onKeyDown={handleKeyDown}
-        className="knob absolute inset-[21%] cursor-grab touch-none rounded-full select-none active:cursor-grabbing"
+        className="knob absolute inset-[21%] cursor-grab touch-none select-none active:cursor-grabbing"
       >
         <div data-testid="knob-cap" className="knob-cap h-full w-full" style={{ transform: `rotate(${angleOf(value)}deg)` }}>
-          <span className="absolute top-[3%] left-1/2 block h-[38%] w-1.5 -translate-x-1/2 rounded-sm bg-plate-light forced-colors:bg-[CanvasText]" />
+          <span className="knob-pointer" />
         </div>
       </div>
     </div>

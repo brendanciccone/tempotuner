@@ -445,7 +445,6 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
               marks={TEMPO_MARKS}
               tickStep={10}
               aria-label="Tempo in beats per minute"
-              className="w-48"
             />
             <Button size="icon" onClick={() => adjustBpm(1)}>
               <span aria-hidden="true">+</span>
@@ -514,7 +513,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
             <svg
               viewBox="0 0 10 6"
               aria-hidden="true"
-              className={cn("w-2.5 shrink-0 fill-current", isNotesExpanded && "rotate-180")}
+              className={cn("w-2.5 shrink-0 fill-current", isNotesExpanded && "[transform:rotate(180deg)]")}
             >
               <path d="M0 0h10L5 6z" />
             </svg>

@@ -51,7 +51,7 @@ const SelectContent = React.forwardRef<
       {...props}
     >
       <SelectPrimitive.ScrollUpButton className="flex justify-center py-2">
-        <Triangle className="rotate-180" />
+        <Triangle className="[transform:rotate(180deg)]" />
       </SelectPrimitive.ScrollUpButton>
       <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
       <SelectPrimitive.ScrollDownButton className="flex justify-center py-2">

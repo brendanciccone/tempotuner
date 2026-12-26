@@ -20,7 +20,7 @@ export const Unit = ({ badge, controls, children }: UnitProps) => (
       {children}
       <div className="mt-5 flex justify-between" aria-hidden="true">
         <span className="screw" />
-        <span className="screw rotate-45" />
+        <span className="screw [--turn:80deg]" />
       </div>
     </div>
   </div>

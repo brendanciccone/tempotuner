@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils"
 import { IN_TUNE_CENTS, METER_RANGE_CENTS } from "@/utils/note-utils"
 
 // The dial, in SVG units. The needle turns on a pivot below the window.
@@ -30,6 +31,10 @@ const LAMPS = [
   { status: "sharp", label: "Sharp", tone: "red" },
 ] as const
 
+/** Pointing straight up, and tapering towards the scale. */
+const NEEDLE = `M ${PIVOT.x - 2} ${PIVOT.y} L ${PIVOT.x - 0.9} ${PIVOT.y - SCALE_RADIUS - 14} h 1.8 L ${PIVOT.x + 2} ${PIVOT.y} Z`
+const NEEDLE_CLASS = "transition-transform duration-150 ease-out motion-reduce:transition-none"
+
 interface TuningIndicatorProps {
   cents: number
   /** Null when nothing is heard. */
@@ -43,11 +48,14 @@ interface TuningIndicatorProps {
 export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
   const isReading = tuningStatus !== null
   const clampedCents = Math.min(Math.max(cents, -METER_RANGE_CENTS), METER_RANGE_CENTS)
-  const needleAngle = isReading ? angleOf(clampedCents) : 0
+  const needleStyle = {
+    transform: `rotate(${isReading ? angleOf(clampedCents) : 0}deg)`,
+    transformOrigin: `${PIVOT.x}px ${PIVOT.y}px`,
+  }
 
   return (
-    <div className="rounded-md bg-band p-2.5 shadow-md" aria-hidden="true">
-      <div className="dial overflow-hidden text-dial-print" data-lit={isReading}>
+    <div className="bezel p-2.5" aria-hidden="true">
+      <div className="dial text-dial-print" data-lit={isReading}>
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full">
           <path
             data-testid="in-tune-zone"
@@ -94,20 +102,17 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
           <text x={WIDTH - 14} y={HEIGHT - 12} textAnchor="end" fontSize={14} fontWeight={600} fill="currentColor">
             Cents
           </text>
-          <line
-            data-testid="needle"
-            x1={PIVOT.x}
-            x2={PIVOT.x}
-            y1={PIVOT.y}
-            y2={PIVOT.y - SCALE_RADIUS - 14}
-            strokeWidth={2.5}
-            className="stroke-panel-red transition-transform duration-150 ease-out motion-reduce:transition-none"
-            style={{ transform: `rotate(${needleAngle}deg)`, transformOrigin: `${PIVOT.x}px ${PIVOT.y}px` }}
-          />
+          {/* The shadow is shifted outside the rotation, so it falls the same
+              way wherever the needle points. */}
+          <g transform="translate(5 4)" opacity={0.22} className="forced-colors:hidden">
+            <path d={NEEDLE} fill="currentColor" className={NEEDLE_CLASS} style={needleStyle} />
+          </g>
+          <path data-testid="needle" d={NEEDLE} className={cn(NEEDLE_CLASS, "fill-panel-red")} style={needleStyle} />
           <circle cx={PIVOT.x} cy={PIVOT.y} r={34} className="fill-band" />
+          <circle cx={PIVOT.x} cy={PIVOT.y} r={32.5} fill="none" strokeWidth={1.5} opacity={0.3} className="stroke-band-print" />
         </svg>
       </div>
-      <div className="flex justify-between px-2 pt-2.5 pb-0.5 text-base font-semibold text-band-print">
+      <div className="flex justify-between px-2 pt-2.5 pb-0.5 text-base font-semibold">
         {LAMPS.map(({ status, label, tone }) => (
           <span key={status} className="flex items-center gap-2.5">
             <span className="lamp" data-tone={tone} data-lit={tuningStatus === status} />

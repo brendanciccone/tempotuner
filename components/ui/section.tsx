@@ -19,7 +19,7 @@ export const Section = ({ title, tone, className, children }: SectionProps) => (
   <section className={cn("flex min-w-0 flex-col", className)}>
     <h2
       className={cn(
-        "rounded-sm px-3 py-0.5 text-center text-sm font-semibold text-band-print forced-colors:text-[Canvas]",
+        "inlay rounded-sm px-3 py-0.5 text-center text-sm font-semibold text-band-print forced-colors:text-[Canvas]",
         TONES[tone],
       )}
     >
