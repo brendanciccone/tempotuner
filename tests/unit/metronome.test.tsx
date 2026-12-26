@@ -419,6 +419,12 @@ describe("metronome scheduling", () => {
     // 4/4 that is a downbeat, though it is only the second click to sound.
     expect(later.map((osc) => Number((osc.start.mock.calls[0][0] as number).toFixed(3)))).toEqual([62.1])
     expect(later[0].frequency.value).toBe(clickVoiceForAccent("primary").frequency)
+
+    // The lamps agree, and count on from there.
+    const litBeats = () => screen.getAllByTestId("beat-cell").map((cell) => cell.dataset.lit === "true")
+    expect(litBeats()).toEqual([true, false, false, false])
+    for (let i = 0; i < 10; i++) advanceClock(context, 0.05)
+    expect(litBeats()).toEqual([false, true, false, false])
   })
 
   it.each([

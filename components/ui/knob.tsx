@@ -10,6 +10,7 @@ const RADIUS = 60
 
 interface KnobProps {
   value: number
+  /** Has to be below `max`: the dial's angles divide by the range. */
   min: number
   max: number
   onValueChange: (value: number) => void
