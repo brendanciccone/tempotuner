@@ -175,12 +175,12 @@ describe("reference tone keys", () => {
 describe("tuner order", () => {
   // What is read out and tabbed through has to follow what is on screen, and
   // the message about a tone must not move the keys it says to press again.
-  it("puts the keys, their message, the instrument and the settings in that order", () => {
+  it("puts the keys, the instrument, the message about the keys and the settings in that order", () => {
     renderTuner({ instrument: "guitar", referenceFreq: 441 }, { toneError: "Couldn't play the tone." })
     const parts = [
       ...toneKeys(),
-      screen.getByRole("alert"),
       screen.getByRole("combobox", { name: "Instrument" }),
+      screen.getByRole("alert"),
       screen.getByRole("switch", { name: "Use flats" }),
       screen.getByRole("button", { name: /^Reset/ }),
     ]

@@ -148,13 +148,17 @@ describe("useReferenceTone", () => {
     const { result } = renderHook(() => useReferenceTone(440))
     await press(() => result.current.toggleTone(A, true))
     const [context] = MockAudioContext.instances
-    // The browser gets round to both requests a moment after they are made.
-    context.suspend.mockImplementation(async () => {
-      setTimeout(() => context.setState("suspended"), 10)
+    // As Firefox does it: both requests are answered together a moment later,
+    // the park is reported twice, and the tone sounds once the output is open.
+    const answered = () => new Promise<void>((resolve) => setTimeout(resolve, 10))
+    context.suspend.mockImplementation(() => {
+      setTimeout(() => context.setState("suspended"), 20)
+      setTimeout(() => context.setState("suspended"), 21)
+      return answered()
     })
     context.resume.mockImplementation(() => {
-      setTimeout(() => context.setState("running"), 30)
-      return new Promise((resolve) => setTimeout(resolve, 30))
+      setTimeout(() => context.setState("running"), 500)
+      return answered()
     })
     await press(() => result.current.toggleTone(A, true))
     await act(() => vi.advanceTimersByTimeAsync(205))

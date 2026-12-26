@@ -8,6 +8,9 @@ const RELEASE_S = 0.06
 /** Let the release fade before the context is parked. */
 const PARK_AFTER_MS = 200
 
+/** Firefox reports a park twice, and only after the promise has settled. */
+const PARK_SETTLES_MS = 50
+
 /**
  * A sound output can take seconds to open, a sleeping Bluetooth speaker for
  * one. The key stays down that long, and the tone starts when the output does.
@@ -34,8 +37,8 @@ export class ReferenceTone {
   private context: AudioContext | null = null
   private voice: { oscillator: OscillatorNode; gain: GainNode; startTime: number } | null = null
   private parkTimer: number | undefined
-  /** True from our own suspend() until the state change it causes. */
-  private isParking = false
+  /** Our own suspend() calls whose state changes may still be on their way. */
+  private parksUnderWay = 0
   private readonly onStopped: () => void
 
   /** @param onStopped told when the tone ends for any reason but stop(): blocked audio, a phone call */
@@ -83,10 +86,7 @@ export class ReferenceTone {
     this.release()
     // A running context keeps the audio device open, which costs battery.
     window.clearTimeout(this.parkTimer)
-    this.parkTimer = window.setTimeout(() => {
-      this.isParking = true
-      this.context?.suspend().catch(() => {})
-    }, PARK_AFTER_MS)
+    this.parkTimer = window.setTimeout(() => void this.park(), PARK_AFTER_MS)
   }
 
   close(): void {
@@ -102,15 +102,19 @@ export class ReferenceTone {
     const context = new AudioContextClass()
     let hasRun = false
     context.onstatechange = () => {
-      const wasParking = this.isParking
-      this.isParking = false
       if (context.state === "running") hasRun = true
       // Interrupted by the system. A tone that came back by itself after a
       // phone call would startle, so it ends here. Our own park can also land
       // after the next tone has started, and that one goes on.
-      else if (hasRun && !wasParking && this.voice && this.context === context) this.end()
+      else if (hasRun && !this.parksUnderWay && this.voice && this.context === context) this.end()
     }
     return context
+  }
+
+  private async park(): Promise<void> {
+    this.parksUnderWay++
+    await this.context?.suspend().catch(() => {})
+    window.setTimeout(() => this.parksUnderWay--, PARK_SETTLES_MS)
   }
 
   private end(): void {

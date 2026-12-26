@@ -128,9 +128,6 @@ export default function Tuner() {
           className="-mt-2 roomy:[grid-area:keys]"
         />
 
-        {/* Under the keys, so they stay put for the next press. */}
-        {toneError && <Fault className="-mt-2 roomy:col-start-1">{toneError}</Fault>}
-
         <div className="-mt-2 flex min-w-0 items-center justify-between gap-3 roomy:[grid-area:instrument] tablet:mt-0">
           <Label htmlFor="instrument">Instrument</Label>
           <Select
@@ -154,6 +151,9 @@ export default function Tuner() {
           </Select>
         </div>
       </div>
+
+      {/* Below the keys and out of their column, so they stay put for the next press. */}
+      {toneError && <Fault className="-mt-2 roomy:col-start-1 short:split:col-start-2">{toneError}</Fault>}
 
       <TunerSettings
         className="short:split:col-span-2 roomy:[grid-area:settings]"
