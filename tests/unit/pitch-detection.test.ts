@@ -291,6 +291,23 @@ describe("detectPitchYIN", () => {
     expect(Math.abs(centsBetween(detectPitchYIN(both, SAMPLE_RATE), frequency))).toBeLessThan(20)
   })
 
+  // At a Bluetooth headset's 16kHz a few notes from D#7 up read an octave low:
+  // their period is six samples or fewer.
+  it.each([
+    [16000, 98],
+    [44100, 108],
+    [48000, 108],
+    [96000, 108],
+  ])("reads every semitone of a bright tone in its own octave at %d Hz", (rate, highest) => {
+    const length = analysisFrameSize(rate)
+    for (let midi = 21; midi <= highest; midi++) {
+      const frequency = 440 * 2 ** ((midi - 69) / 12)
+      const harmonics = [1 / 2, 1 / 3, 1 / 4, 1 / 5].filter((_, i) => (i + 2) * frequency < rate / 2)
+      const detected = detectPitchYIN(tone(frequency, { sampleRate: rate, length, amplitude: 0.1, harmonics }), rate)
+      expect(Math.abs(centsBetween(detected, frequency)), `${frequency.toFixed(1)} Hz read ${detected.toFixed(1)}`).toBeLessThan(50)
+    }
+  })
+
   it("reads correctly at a 48kHz device rate", () => {
     // The AudioContext now runs at the device's own rate, which is 48kHz on
     // most hardware, so detection cannot assume 44.1kHz.

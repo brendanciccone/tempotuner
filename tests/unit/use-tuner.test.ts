@@ -767,6 +767,37 @@ describe("NoteDetector", () => {
       expect(new Set(shown.map((result) => result?.note))).toEqual(new Set(["E2"]))
     })
 
+    // Regression: the player leaning in, or a phone that evens out the level, looked like a new note.
+    it("keeps a dying string in its octave when its level swells a little", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(82.41, 3), fading)
+      const shown = play(detector, steady(164.81, 4), (i) => 0.004 * 10 ** (Math.sin(i / 10) / 20))
+      expect(new Set(shown.map((result) => result?.note))).toEqual(new Set(["E2"]))
+    })
+
+    it.each([
+      ["one of 0.9 seconds", [26]],
+      ["two short ones further apart", [6, 12]],
+    ])("puts slips at a steady level right: %s", (_, lengths) => {
+      const detector = new NoteDetector()
+      const readings = lengths.flatMap((length) => [...steady(82.41, 1.5), ...Array<number>(length).fill(164.81)])
+      const shown = play(detector, readings).map((result) => result?.note)
+      expect(new Set(shown.filter(Boolean))).toEqual(new Set(["E2"]))
+    })
+
+    it("does not take a stray reading for a break in a dying string's pitch", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(61.74, 3), fading)
+      const shown = play(detector, [...steady(123.47, 1), 246.94, 246.94, ...steady(123.47, 3)], (i) => 0.004 * 0.985 ** i)
+      expect(new Set(shown.map((result) => result?.note))).toEqual(new Set(["B1"]))
+    })
+
+    it("does not let one stray reading move the needle", () => {
+      const detector = new NoteDetector()
+      const shown = play(detector, [...steady(82.41, 1), 123.5, ...steady(82.41, 0.5)]).filter((result) => result !== null)
+      expect(new Set(shown.map((result) => result.cents))).toEqual(new Set([0]))
+    })
+
     it.each([
       ["a wavering level", (i: number) => (i % 2 ? 0.08 : 0.05)],
       ["a knock before the slip", (i: number) => (i === 32 ? 0.2 : 0.05)],
@@ -818,15 +849,50 @@ describe("NoteDetector", () => {
       expect(shown.at(-1)?.note).toBe("A4")
     })
 
+    it("follows a slide down an octave on a fading string", () => {
+      const detector = new NoteDetector()
+      const shown = play(detector, [...steady(440, 1.5), ...steady(220, 1.4)], fading)
+      expect(shown[shown.length - 1]?.note).toBe("A3")
+    })
+
+    it("goes by how loud this note was, not the one before it, to call it dying away", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(220, 1), () => 0.2)
+      play(detector, steady(0, 0.5), () => 0.0005)
+      play(detector, steady(220, 1.5))
+      const shown = play(detector, steady(440, 1.2))
+      expect(shown[shown.length - 1]?.note).toBe("A4")
+    })
+
+    // Regression: on a string that fades, a slide looked like the string dying away.
+    it.each([
+      ["with the pitch lost on the way", () => 0],
+      ["with the notes in between read", (i: number) => 220 * 2 ** ((i + 1) / 6)],
+    ])("follows a slide up an octave on a fading string, %s", (_, between) => {
+      const detector = new NoteDetector()
+      const slide = [...steady(220, 1.5), ...Array.from({ length: 5 }, (_, i) => between(i)), ...steady(440, 1.4)]
+      const shown = play(detector, slide, fading)
+      expect(shown[shown.length - 1]?.note).toBe("A4")
+    })
+
     it("calls a note in tune within 3 cents, and keeps it there until it is more than 5 out", () => {
       const detector = new NoteDetector()
       const statusAt = (offset: number) => play(detector, steady(cents([offset])[0], 1.5)).at(-1)?.tuningStatus
       expect(statusAt(5)).toBe("sharp")
       expect(statusAt(2.5)).toBe("in-tune")
-      expect(statusAt(4.8)).toBe("in-tune")
-      expect(statusAt(-4.8)).toBe("in-tune")
+      // Shown as 5: the panel follows once the pitch is past it.
+      expect(statusAt(5.3)).toBe("in-tune")
+      expect(statusAt(-5.3)).toBe("in-tune")
       expect(statusAt(-7)).toBe("flat")
       expect(statusAt(-4.8)).toBe("flat")
+    })
+
+    it("goes by the number on the panel, so the lamp holds as still as that does", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(440, 1))
+      const wavering = cents(Array.from({ length: 200 }, (_, i) => 5.3 + 0.5 * Math.sin(i / 8)))
+      const shown = play(detector, wavering).slice(40)
+      expect(new Set(shown.map((result) => result?.tuningStatus)).size).toBe(1)
     })
 
     it("holds the next note to 3 cents too, however the last one stood", () => {

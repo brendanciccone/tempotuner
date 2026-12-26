@@ -104,6 +104,7 @@ afterEach(() => {
 
 import { reloadSettings } from "@/utils/settings"
 import { useTuner } from "@/hooks/use-tuner"
+import { detectPitchYIN } from "@/utils/audio-processing"
 
 describe("useTuner", () => {
   it("transitions from isInitializing to ready on successful mount", async () => {
@@ -505,6 +506,42 @@ describe("useTuner", () => {
       expect(result.current[0].currentNote).toBe("E2")
       await pass(1000)
       expect(result.current[0].currentNote).toBe("E3")
+      unmount()
+    })
+
+    it("hears a pluck against the quiet before it, and puts right a start read an octave low", async () => {
+      let frame = 0
+      mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+        const age = frame++ - 20
+        for (let i = 0; i < buffer.length; i++) {
+          buffer[i] = age < 0 ? 0.001 * ((Math.sin(i * 12.9898 + frame) * 43758.5453) % 1) : 0.1 * Math.sin((2 * Math.PI * (age < 5 ? 196 : 392) * i) / 44100)
+        }
+      })
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(20 * 35 + 5 * 35 + 600)
+      expect(result.current[0].currentNote).toBe("G4")
+      unmount()
+    })
+
+    // Regression: an acoustic guitar's low E loses its first harmonic seconds
+    // before its second, and the panel then said E3 on a string left to ring.
+    it("keeps a string in its octave once its second harmonic outlasts its first", async () => {
+      const ring = (buffer: Float32Array, age: number) => {
+        const [first, second] = [0.1 * 0.93 ** age, 0.1 * 0.985 ** age]
+        for (let i = 0; i < buffer.length; i++) {
+          const phase = (2 * Math.PI * 82.41 * i) / 44100
+          buffer[i] = first * Math.sin(phase) + second * Math.sin(2 * phase)
+        }
+        return buffer
+      }
+      let frame = 0
+      mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => void ring(buffer, frame++))
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(1000)
+      expect(result.current[0].currentNote).toBe("E2")
+      await pass(4000)
+      expect(detectPitchYIN(ring(new Float32Array(8192), frame) as Float32Array<ArrayBuffer>, 44100)).toBeCloseTo(164.8, 0)
+      expect(result.current[0].currentNote).toBe("E2")
       unmount()
     })
 

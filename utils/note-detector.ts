@@ -47,10 +47,13 @@ const ATTACK_MS = 200
 // Without a pluck an octave jump is far more likely a slip of the detector, but
 // not for as long as this: a slide or a singer makes no attack.
 const OCTAVE_SLIP_MS = 800
-// Unless it is up, and the sound has faded to this share of what it was when the
-// jump began. That is a string dying away: its first harmonic can go seconds
+// Unless it is up, and the sound has faded to this share of its loudest since the
+// last pluck. That is a string dying away: its first harmonic can go seconds
 // before its second, and an acoustic guitar's low E then reads E3 to the end.
-const DYING_AWAY = 0.8
+const DYING_AWAY = 0.7
+// A dying string goes straight from one reading to the other. When the pitch was
+// lost or somewhere else for longer than this in between, it was moved: a slide.
+const BROKE_OFF_MS = 120
 
 /**
  * NoteDetector class handles pitch-to-note conversion with smoothing
@@ -86,8 +89,10 @@ export class NoteDetector {
 
   // Telling a new note an octave away from a slip of the detector
   private recentLevels: number[] = []
+  private loudest: number = 0
   private attackTime: number = -Infinity
-  private octaveSlip: { time: number; level: number } | null = null
+  private octaveSlip: { time: number; brokeOff: boolean } | null = null
+  private lastOnNote: number = -Infinity
 
   constructor(bufferSize = FREQUENCY_BUFFER_SIZE) {
     this.bufferSize = bufferSize
@@ -107,7 +112,9 @@ export class NoteDetector {
 
   /** Takes the level of every frame, pitched or not, to notice a string being plucked. */
   hear(level: number): void {
-    if (level > ATTACK_RISE * Math.min(...this.recentLevels)) this.attackTime = Date.now()
+    const isAttack = level > ATTACK_RISE * Math.min(...this.recentLevels)
+    if (isAttack) this.attackTime = Date.now()
+    this.loudest = isAttack ? level : Math.max(this.loudest, level)
     this.recentLevels.push(level)
     if (this.recentLevels.length > ATTACK_FRAMES) this.recentLevels.shift()
   }
@@ -115,14 +122,17 @@ export class NoteDetector {
   /** Puts right a reading an octave off the note on the panel, if it is a slip. */
   private correctOctaveSlip(frequency: number, now: number): number {
     const corrected = correctOctaveError(frequency, this.frequencyBuffer)
+    const brokeOff = now - this.lastOnNote > BROKE_OFF_MS
+    if (isFrequencyConsistent(corrected, this.frequencyBuffer)) this.lastOnNote = now
+
     if (corrected === frequency) {
       this.octaveSlip = null
       return frequency
     }
 
     const level = this.recentLevels[this.recentLevels.length - 1] ?? 0
-    this.octaveSlip ??= { time: now, level }
-    const isDyingAway = frequency > corrected && level < DYING_AWAY * this.octaveSlip.level
+    this.octaveSlip ??= { time: now, brokeOff }
+    const isDyingAway = frequency > corrected && !this.octaveSlip.brokeOff && level < DYING_AWAY * this.loudest
     const hasLasted = now - this.octaveSlip.time >= OCTAVE_SLIP_MS && !isDyingAway
     return now - this.attackTime < ATTACK_MS || hasLasted ? frequency : corrected
   }
@@ -215,7 +225,8 @@ export class NoteDetector {
     } else {
       // Same note — reset counter, update stored info
       this.noteHoldCounter = 0
-      this.followReference(this.lastValidNoteInfo.exactFrequency, noteInfo.exactFrequency)
+      // A new A4 reference moves the note, not the string: the cents change at once, the Hz do not.
+      this.smoothedCents += centsFromFrequencies(this.lastValidNoteInfo.exactFrequency, noteInfo.exactFrequency)
       this.lastValidNoteInfo = noteInfo
     }
 
@@ -229,13 +240,6 @@ export class NoteDetector {
     this.smoothedCents = centsFromFrequencies(medianFrequency, noteInfo.exactFrequency)
     this.shownCents = null
     this.tuningStatus = null
-  }
-
-  /** A new A4 reference moves the note, not the string: the cents change at once, the Hz do not. */
-  private followReference(before: number, after: number): void {
-    if (before === after) return
-    this.smoothedCents += centsFromFrequencies(before, after)
-    this.shownCents = null
   }
 
   private smoothedFrequency(lockedNote: NoteInfo): number {
