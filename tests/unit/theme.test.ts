@@ -34,6 +34,16 @@ const contrastRatio = (a: string, b: string): number => {
   return (lighter + 0.05) / (darker + 0.05)
 }
 
+// Studio Rack is the only theme, by the owner's decision (CLAUDE.md).
+describe("single theme", () => {
+  it("has no light or dark pair, no theme variants and no theme switcher", () => {
+    expect(globalsCss).not.toMatch(/\.dark\b|\.light\b|prefers-color-scheme|data-(?:style|theme)/)
+    const switching = /next-themes|data-(?:style|theme)\b|(?<![\w-])dark:(?=[\w[-])/
+    expect(markupFiles.filter((file) => switching.test(readFileSync(path.join(repoRoot, file), "utf8")))).toEqual([])
+    expect(readFileSync(path.join(repoRoot, "package.json"), "utf8")).not.toContain("next-themes")
+  })
+})
+
 describe("theme contrast", () => {
   // Every text colour on the surface it is used on, at WCAG AA for normal text.
   const textOnSurface = [

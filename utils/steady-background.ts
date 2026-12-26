@@ -2,14 +2,21 @@
 export const BACKGROUND_AFTER_MS = 8000
 
 /**
- * The same, for a tone the room has been quieter than. Hum is there all along,
- * so this one started since, and is most likely a note someone is holding. A
- * fridge that switches itself on is still learned in the end.
+ * The same, for a tone the room has been without. Hum is there all along, so
+ * this one started since, and is most likely a note someone is holding. A fridge
+ * that switches itself on is still learned in the end. The room's quiet moments
+ * are forgotten after as long, so playing over new hum does not keep it new.
  */
 export const STARTED_BACKGROUND_AFTER_MS = 60000
 
-/** How long a microphone may take to fade in, in ms. The quiet before that is not the room's. */
-const SETTLE_MS = 1000
+/**
+ * How long the room has to stay quiet for it to count, in ms. A microphone that
+ * drops out for a moment, or fades in, is not a quiet room.
+ */
+const QUIET_FOR_MS = 1000
+
+/** Below this RMS (-100 dBFS) the microphone is muted or cut off. No live one is so quiet. */
+const NO_SIGNAL_LEVEL = 1e-5
 
 /**
  * Tones louder than this RMS (about -45 dBFS) are never background, however
@@ -44,9 +51,12 @@ export class SteadyBackground {
   private steadyLevel = 0
   private steadyPitch = 0
   private steadySince = 0
+  /** Whether the steady tone started while listening, rather than being there all along. */
+  private hasStarted = false
   private movedFrames = 0
-  private listeningSince: number | null = null
-  private quietestLevel = Infinity
+  /** The loudest frame of the second now being heard, and of each one in the last minute. */
+  private second: { since: number; level: number } | null = null
+  private pastSeconds: { since: number; level: number }[] = []
   private backgroundLevel = 0
   private backgroundPitch = 0
 
@@ -55,15 +65,11 @@ export class SteadyBackground {
    * with a frequency of 0 for one that has no pitch.
    */
   absorbs(level: number, frequency: number, now: number = Date.now()): boolean {
-    // Nothing at all is a muted microphone, not a quiet room.
-    if (level === 0) {
+    if (level < NO_SIGNAL_LEVEL) {
       this.pause()
       return false
     }
-    this.listeningSince ??= now
-    if (now - this.listeningSince >= SETTLE_MS) this.quietestLevel = Math.min(this.quietestLevel, level)
-    const hasStarted = level > this.quietestLevel * NOTE_OVER_BACKGROUND
-    const learnAfter = hasStarted ? STARTED_BACKGROUND_AFTER_MS : BACKGROUND_AFTER_MS
+    const quietest = this.quietestLevel(level, now)
 
     // Noise breaks up the pitch of faint hum now and then, so a frame without
     // one does not restart the clock.
@@ -80,8 +86,15 @@ export class SteadyBackground {
       this.steadyLevel = level
       this.steadyPitch = frequency
       this.steadySince = now
+      this.hasStarted = false
       this.movedFrames = 0
-    } else if (frequency > 0 && level < BACKGROUND_MAX_LEVEL && now - this.steadySince >= learnAfter) {
+    }
+
+    // Never taken back while the tone lasts: a note is no less one as it fades.
+    if (this.isNew(level, quietest)) this.hasStarted = true
+
+    const learnAfter = this.hasStarted ? STARTED_BACKGROUND_AFTER_MS : BACKGROUND_AFTER_MS
+    if (frequency > 0 && level < BACKGROUND_MAX_LEVEL && now - this.steadySince >= learnAfter) {
       this.backgroundLevel = level
       this.backgroundPitch = this.steadyPitch
     }
@@ -100,7 +113,28 @@ export class SteadyBackground {
   pause(): void {
     this.steadyLevel = 0
     this.steadyPitch = 0
-    this.listeningSince = null
-    this.quietestLevel = Infinity
+    this.second = null
+    this.pastSeconds = []
+  }
+
+  /** The level of the quietest second in the last minute, or Infinity before the first is over. */
+  private quietestLevel(level: number, now: number): number {
+    if (this.second && now - this.second.since >= QUIET_FOR_MS) {
+      this.pastSeconds.push(this.second)
+      this.second = null
+      this.pastSeconds = this.pastSeconds.filter(({ since }) => now - since < STARTED_BACKGROUND_AFTER_MS)
+    }
+    this.second ??= { since: now, level }
+    this.second.level = Math.max(this.second.level, level)
+    return Math.min(...this.pastSeconds.map((second) => second.level))
+  }
+
+  /**
+   * Whether the steady tone started while listening. Hum that is already known
+   * gives it away: another pitch is new, the same one is hum turned up.
+   */
+  private isNew(level: number, quietest: number): boolean {
+    if (this.backgroundLevel === 0) return level > quietest * NOTE_OVER_BACKGROUND
+    return this.steadyPitch > 0 && !isSameTone(this.steadyPitch, this.backgroundPitch)
   }
 }

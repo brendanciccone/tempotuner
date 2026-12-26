@@ -406,16 +406,16 @@ describe("metronome scheduling", () => {
     advanceClock(context, 0.05) // first click at 0.1
 
     act(() => {
-      context.currentTime = 60.3
+      context.currentTime = 61.8
       vi.advanceTimersByTime(20)
     })
     for (let i = 0; i < 10; i++) advanceClock(context, 0.05)
 
     const later = context.oscillators.slice(1)
-    // Still on the grid the first click set: 0.1 + n * 0.5, 121 beats on. In
-    // 4/4 beat 121 is the second of its measure, so it is not accented.
-    expect(later.map((osc) => Number((osc.start.mock.calls[0][0] as number).toFixed(3)))).toEqual([60.6])
-    expect(later[0].frequency.value).toBe(clickVoiceForAccent("regular").frequency)
+    // Still on the grid the first click set: 0.1 + n * 0.5, 124 beats on. In
+    // 4/4 that is a downbeat, though it is only the second click to sound.
+    expect(later.map((osc) => Number((osc.start.mock.calls[0][0] as number).toFixed(3)))).toEqual([62.1])
+    expect(later[0].frequency.value).toBe(clickVoiceForAccent("primary").frequency)
   })
 
   it("queues further ahead while the tab is hidden", () => {

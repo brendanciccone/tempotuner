@@ -229,14 +229,24 @@ describe("useTuner", () => {
     // signal" for ever, with no way to retry.
     const track: { stop: () => void; onended?: () => void } = { stop: mockTrackStop }
     mockGetUserMedia.mockResolvedValue({ getTracks: () => [track] })
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      for (let i = 0; i < buffer.length; i++) buffer[i] = 0.4 * Math.sin((2 * Math.PI * 440 * i) / 44100)
+    })
 
     const { result, unmount } = renderHook(() => useTuner())
-    await waitFor(() => expect(result.current[0].isInitializing).toBe(false))
+    await waitFor(() => expect(result.current[0].currentNoteWithoutOctave).toBe("A"))
 
     act(() => track.onended?.())
     expect(result.current[0].error).toMatch(/disconnected/i)
+    expect(result.current[0].currentNoteWithoutOctave).toBeNull()
+
+    // Nothing listens any more.
+    mockGetFloatTimeDomainData.mockClear()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(mockGetFloatTimeDomainData).not.toHaveBeenCalled()
 
     unmount()
+    mockGetFloatTimeDomainData.mockReset()
   })
 
   it("surfaces a permission error to state and exposes retry()", async () => {
