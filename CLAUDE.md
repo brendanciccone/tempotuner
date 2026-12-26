@@ -39,7 +39,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - A bug fix comes with a regression test that fails without the fix.
 - `tests/security/dependency-floors.test.ts` asserts the locked version of every package whose advisory was fixed only through the lockfile or an override. When you fix a new one that way, add its floor there.
 - Style with Tailwind classes and the tokens in `globals.css`, merged with `cn()` from `lib/utils.ts`. Colour is wiring: red is live or the downbeat, green is in tune, and text or shape always says the same thing. A new colour token also needs a value in the `forced-colors` block; `tests/unit/theme.test.ts` checks that and the contrast.
-- The README has no changelog and no test counts; commit messages and PRs hold that history.
+- Keep the README short: what the app is, screenshots, features, browser support and how to run it. It has no changelog and no test counts; commit messages and PRs hold that history, and deeper detail goes in this file or DEPLOY.md.
 - Docs (README, DEPLOY.md, this file) use no em or en dashes.
 - Keep `src/pages/privacy.astro` true: it says no audio leaves the device, nothing is saved and no cookies are set. Update it and its date if that changes.
 
