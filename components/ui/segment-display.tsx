@@ -89,7 +89,9 @@ export const SegmentDisplay = ({ value, className }: SegmentDisplayProps) => {
   const draw = (isLit: boolean) => (
     <svg
       viewBox={`0 ${TOP_EDGE} ${(value.length - 1) * ADVANCE + CELL_WIDTH + SLANT} ${CELL_HEIGHT}`}
-      className={cn("h-24 w-auto overflow-visible [grid-area:1/1]", isLit ? "segments-lit" : "segments-off", className)}
+      // Too long a value shrinks onto the foot of the first digit.
+      preserveAspectRatio="xMinYMax"
+      className={cn("h-24 w-auto max-w-full overflow-visible [grid-area:1/1]", isLit ? "segments-lit" : "segments-off", className)}
     >
       <g transform={`translate(${SLANT} 0) skewX(-5)`}>
         {segments
@@ -102,7 +104,7 @@ export const SegmentDisplay = ({ value, className }: SegmentDisplayProps) => {
   )
 
   return (
-    <div aria-hidden="true" className="grid justify-items-start">
+    <div aria-hidden="true" className="grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start">
       {draw(false)}
       {draw(true)}
     </div>

@@ -286,6 +286,26 @@ describe("metronome interruptions", () => {
     expect(screen.getByRole("button", { name: /metronome/i })).toHaveAttribute("aria-pressed", "false")
   })
 
+  it("does not let a recovery from before a restart stop the new run", async () => {
+    const context = await startRunning()
+    context.resume.mockImplementation(() => new Promise<void>(() => {}))
+    await act(async () => {
+      context.state = "suspended"
+      context.onstatechange?.()
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    await act(async () => toggle())
+    await act(async () => toggle())
+
+    // The old recovery gives up here, 200 ms into the new run.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(screen.getByRole("button", { name: /metronome/i })).toHaveAttribute("aria-pressed", "true")
+  })
+
   it("ignores the suspend its own stop button causes", async () => {
     const context = await startRunning()
     await act(async () => {

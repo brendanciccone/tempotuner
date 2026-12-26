@@ -53,7 +53,11 @@ export const Knob = ({
     const drag = dragRef.current
     if (!drag || drag.pointerId !== e.pointerId) return
     const travel = e.clientX - drag.x + (drag.y - e.clientY)
-    change(drag.value + Math.round(travel / PIXELS_PER_STEP))
+    const target = drag.value + Math.round(travel / PIXELS_PER_STEP)
+    const reached = Math.min(max, Math.max(min, target))
+    // Travel past an end is dropped, so turning back answers at once.
+    if (reached !== target) dragRef.current = { ...drag, x: e.clientX, y: e.clientY, value: reached }
+    change(reached)
   }
 
   // Also runs on pointercancel, and on any other loss of the capture.

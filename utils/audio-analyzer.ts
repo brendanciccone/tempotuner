@@ -359,9 +359,11 @@ export class AudioAnalyzer {
    * Returns true if the context is running after the call, false otherwise.
    */
   async resume(): Promise<boolean> {
-    if (!this.audioContext) return false
+    const context = this.audioContext
+    if (!context) return false
     await this.tryResume()
-    return this.audioContext.state === "running"
+    // cleanup() can run during the wait.
+    return this.audioContext === context && context.state === "running"
   }
 
   /**

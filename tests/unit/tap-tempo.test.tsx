@@ -472,3 +472,13 @@ describe("tap tempo keyboard input", () => {
     expect(getBpm()).toBe("---")
   })
 })
+
+describe("tap tempo readout", () => {
+  it("shrinks a reading too long for the panel instead of spilling out of it", () => {
+    render(<TapTempo />)
+    for (const drawing of screen.getByTestId("bpm-readout").querySelectorAll("svg")) {
+      expect(drawing).toHaveClass("max-w-full")
+      expect(drawing.parentElement).toHaveClass("min-w-0")
+    }
+  })
+})

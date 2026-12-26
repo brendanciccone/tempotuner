@@ -78,6 +78,15 @@ describe("knob dragging", () => {
     expect(onValueChange).toHaveBeenLastCalledWith(240)
   })
 
+  it("answers at once when a drag past the end turns back", () => {
+    const { knob, onValueChange } = renderKnob(230)
+    fireEvent.pointerDown(knob, pointer(100, 100))
+    fireEvent.pointerMove(knob, pointer(100, 0))
+    expect(onValueChange).toHaveBeenLastCalledWith(240)
+    fireEvent.pointerMove(knob, pointer(100, 4))
+    expect(onValueChange).toHaveBeenLastCalledWith(238)
+  })
+
   it("ignores a second finger and any movement after release", () => {
     const { knob, onValueChange } = renderKnob(120)
     fireEvent.pointerDown(knob, pointer(100, 100, 1))

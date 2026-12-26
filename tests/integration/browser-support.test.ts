@@ -93,6 +93,17 @@ describe("built stylesheet", () => {
 })
 
 describe("ornament glyphs", () => {
+  /** A glyph that is also an emoji, not followed by U+FE0E or its escape. */
+  const BARE_EMOJI = /[^\p{ASCII}](?<=\p{Emoji})(?!\uFE0E|\\uFE0E)/gu
+
+  it.each([
+    ["bare", "<span>\u25B6</span>", 1],
+    ["followed by the selector itself", "<span>\u25B6\uFE0E</span>", 0],
+    ["followed by its escape", '"\u25B6\\uFE0E"', 0],
+  ])("tells a glyph that is %s", (_, source, count) => {
+    expect(source.match(BARE_EMOJI) ?? []).toHaveLength(count)
+  })
+
   it("asks for the text form of every glyph that is also an emoji", () => {
     // iOS, Android and Samsung Internet draw a bare U+2733 or U+25B6 as a
     // colour emoji. U+FE0E asks for the text form.
@@ -101,9 +112,7 @@ describe("ornament glyphs", () => {
       .map((file) => path.join(repoRoot, "components", file))
 
     const bare = componentFiles.flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/[^\p{ASCII}](?<=\p{Emoji})(?!\\uFE0E)/gu)].map(
-        (match) => `${path.relative(repoRoot, file)}: ${match[0]}`,
-      ),
+      (readFileSync(file, "utf8").match(BARE_EMOJI) ?? []).map((glyph) => `${path.relative(repoRoot, file)}: ${glyph}`),
     )
     expect(bare).toEqual([])
   })

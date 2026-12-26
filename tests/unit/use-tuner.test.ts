@@ -537,6 +537,18 @@ describe("AudioAnalyzer", () => {
     await analyzer.cleanup()
   })
 
+  it("resume() returns false when cleanup() runs during its wait", async () => {
+    vi.stubGlobal("AudioContext", createMockAudioContext({ state: "suspended" }))
+    const analyzer = new AudioAnalyzer(vi.fn())
+    await analyzer.initialize()
+
+    mockAudioContextResume.mockImplementationOnce(() => new Promise<void>(() => {}))
+    const pending = analyzer.resume()
+    await analyzer.cleanup()
+
+    await expect(pending).resolves.toBe(false)
+  })
+
   it("resume() returns false when called before initialize()", async () => {
     const onError = vi.fn()
     const analyzer = new AudioAnalyzer(onError)

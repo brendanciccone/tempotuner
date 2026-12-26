@@ -126,6 +126,8 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
   const beatsPerMeasureRef = useRef<number>(beatsPerMeasure)
   const oscillatorsRef = useRef<{ osc: OscillatorNode; gain: GainNode }[]>([])
   const isPlayingRef = useRef<boolean>(false)
+  // Counts the starts, so a wait that began in one run cannot stop the next.
+  const runRef = useRef<number>(0)
   // The scheduler runs from a setTimeout chain started at toggle time, so every
   // value it reads has to come from a ref: the state it captured belongs to the
   // render that started it. Compound accents were the one that got missed —
@@ -313,9 +315,10 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     const context = audioContextRef.current
     if (!context || !isPlayingRef.current || document.hidden || context.state === "running") return
 
+    const run = runRef.current
     void resumeAudioContext(context).then((running) => {
-      // Checked again: a stop, or a hidden page, can land during the wait.
-      if (running || !isPlayingRef.current || document.hidden) return
+      // Checked again: a stop, a restart or a hidden page can land during the wait.
+      if (running || run !== runRef.current || !isPlayingRef.current || document.hidden) return
       stopMetronome()
       setAudioError(AUDIO_START_FAILED_MESSAGE)
     })
@@ -343,6 +346,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
       return
     }
     setAudioError(null)
+    const run = ++runRef.current
 
     setAudioSessionType("playback")
 
@@ -355,6 +359,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     // and it queues behind any suspend still in flight.
     audioContext.resume().catch((err: unknown) => {
       console.error("Failed to resume the metronome AudioContext:", err)
+      if (run !== runRef.current) return
       if (isPlayingRef.current) stopMetronome()
       setAudioError(AUDIO_START_FAILED_MESSAGE)
     })
