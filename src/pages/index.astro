@@ -16,5 +16,10 @@ const canonicalUrl = new URL("/", Astro.site)
 
 <ConsoleLayout>
   <link slot="head" rel="canonical" href={canonicalUrl.href} />
+  <noscript>
+    <p class="bg-fill text-on-fill px-4 py-2 text-center">
+      TempoTuner needs JavaScript to hear your instrument and keep time. Turn it on and reload.
+    </p>
+  </noscript>
   <App client:load />
 </ConsoleLayout>

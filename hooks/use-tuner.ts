@@ -22,7 +22,7 @@ export interface TunerState {
   showOctave: boolean
   referenceFreq: number
   isNoteLocked: boolean
-  /** True when the AudioContext is suspended and needs a user-gesture resume (typical on iOS Safari). */
+  /** True when the AudioContext is suspended and needs a user-gesture resume. */
   needsUserGesture: boolean
   /** True while initial mic permission request is in flight. */
   isInitializing: boolean
@@ -33,7 +33,7 @@ export interface TunerActions {
   toggleOctaveDisplay: () => void
   adjustReferenceFreq: (increment: number) => void
   resetReferenceFreq: () => void
-  /** Resume a suspended AudioContext (call from a click handler on iOS Safari). */
+  /** Resume a suspended AudioContext (call from a click handler). */
   startWithGesture: () => Promise<void>
   /** Retry initialisation after a permission error or other failure. */
   retry: () => Promise<void>
@@ -221,14 +221,38 @@ export function useTuner(): [TunerState, TunerActions] {
   }, [stopAnalysisLoop])
 
   /**
+   * The context started or stopped by itself: a phone call or Siri interrupts
+   * it on iOS, and a slow device can start it after the resume timeout. While
+   * it is stopped the analyser repeats its last frame, so the reading is
+   * cleared rather than left frozen on the panel.
+   */
+  const handleRunningChange = useCallback(
+    (running: boolean) => {
+      if (isUnmountedRef.current) return
+      setNeedsUserGesture(!running)
+      if (running) {
+        startAnalysisLoop()
+      } else {
+        stopAnalysisLoop()
+        resetDisplay()
+      }
+    },
+    [startAnalysisLoop, stopAnalysisLoop, resetDisplay],
+  )
+
+  /**
    * Initialise the analyzer + detector and start the analysis loop based on the result.
    * Used by the mount effect and the retry action.
    */
   const initialise = useCallback(async () => {
     if (!audioAnalyzerRef.current) {
       audioAnalyzerRef.current = new AudioAnalyzer((message) => {
-        if (!isUnmountedRef.current) setError(message)
-      })
+        if (isUnmountedRef.current) return
+        setError(message)
+        // The microphone can also fail mid-session, with a note on the panel.
+        stopAnalysisLoop()
+        resetDisplay()
+      }, handleRunningChange)
     }
     if (!noteDetectorRef.current) {
       noteDetectorRef.current = new NoteDetector()
@@ -248,11 +272,11 @@ export function useTuner(): [TunerState, TunerActions] {
       setNeedsUserGesture(true)
     }
     // "error" — message already delivered through the onError callback
-  }, [startAnalysisLoop])
+  }, [startAnalysisLoop, stopAnalysisLoop, resetDisplay, handleRunningChange])
 
   /**
    * Resume a suspended AudioContext from inside a user-gesture handler.
-   * Required by iOS Safari when the page loads without prior interaction.
+   * Required when the page loads without prior interaction.
    */
   const startWithGesture = useCallback(async () => {
     if (!audioAnalyzerRef.current) {

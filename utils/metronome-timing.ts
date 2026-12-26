@@ -66,6 +66,25 @@ export const beatPaintDelayMs = (scheduledTime: number, currentTime: number): nu
   return Math.max(0, (scheduledTime - currentTime) * 1000)
 }
 
+/** A click this late, in seconds, still sounds; anything later is dropped. */
+const LATE_CLICK_TOLERANCE_S = 0.05
+
+/**
+ * How many beats to drop so the next click lands back on the beat grid.
+ *
+ * A phone that locks, or a throttled background tab, can stop the scheduler's
+ * timer while the audio clock keeps running. Scheduling the backlog on return
+ * would start every missed click at once, as one loud burst. All times are in
+ * seconds, on the AudioContext clock.
+ */
+export const missedBeats = (nextNoteTime: number, currentTime: number, secondsPerBeat: number): number => {
+  if (!Number.isFinite(secondsPerBeat) || secondsPerBeat <= 0) {
+    throw new RangeError(`secondsPerBeat must be a positive finite number, got ${secondsPerBeat}`)
+  }
+  const tooLateBy = currentTime - LATE_CLICK_TOLERANCE_S - nextNoteTime
+  return tooLateBy > 0 ? Math.ceil(tooLateBy / secondsPerBeat) : 0
+}
+
 /** The metronome's playable range. Tap tempo can read outside it. */
 export const MIN_METRONOME_BPM = 40
 export const MAX_METRONOME_BPM = 240

@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectLabel, SelectTrigger, SelectV
 import * as SelectPrimitive from "@radix-ui/react-select"
 import { BeatIndicator } from "@/components/beat-indicator"
 import { cn } from "@/lib/utils"
+import { resumeAudioContext } from "@/utils/audio-context"
 import {
   accentForBeat,
   beatPaintDelayMs,
@@ -14,6 +15,7 @@ import {
   clickVoiceForAccent,
   MAX_METRONOME_BPM,
   MIN_METRONOME_BPM,
+  missedBeats,
   parseTimeSignature,
 } from "@/utils/metronome-timing"
 
@@ -212,8 +214,10 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
 
     // Throws when the platform cannot open an output device; the caller
     // reports that to the user.
-    audioContextRef.current = new AudioContextClass({ latencyHint: "interactive" })
-    return audioContextRef.current
+    const context = new AudioContextClass({ latencyHint: "interactive" })
+    context.onstatechange = recoverAudio
+    audioContextRef.current = context
+    return context
   }
 
   // Play a metronome click with nicer waveforms
@@ -278,6 +282,10 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     const horizon = audioContext.currentTime + scheduleAhead
     const secondsPerBeat = 60.0 / bpmRef.current
 
+    const missed = missedBeats(nextNoteTimeRef.current, audioContext.currentTime, secondsPerBeat)
+    nextNoteTimeRef.current += missed * secondsPerBeat
+    beatCountRef.current = (beatCountRef.current + missed) % beatsPerMeasureRef.current
+
     while (nextNoteTimeRef.current < horizon) {
       playClick(audioContext, nextNoteTimeRef.current)
       nextNoteTimeRef.current += secondsPerBeat
@@ -305,6 +313,29 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
       }
     })
   }
+
+  // Something other than the stop button parked the audio: on iOS a phone
+  // call, Siri or the lock screen does. Resume it, and if the browser refuses,
+  // stop, so the panel never reads "Running" over silence.
+  const recoverAudio = () => {
+    const context = audioContextRef.current
+    if (!context || !isPlayingRef.current || document.hidden || context.state === "running") return
+
+    void resumeAudioContext(context).then((running) => {
+      // Checked again: a stop, or a hidden page, can land during the wait.
+      if (running || !isPlayingRef.current || document.hidden) return
+      stopMetronome()
+      setAudioError(AUDIO_START_FAILED_MESSAGE)
+    })
+  }
+
+  // recoverAudio waits for the page to be visible, so returning to it is the
+  // other moment to try.
+  useEffect(() => {
+    document.addEventListener("visibilitychange", recoverAudio)
+    return () => document.removeEventListener("visibilitychange", recoverAudio)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- it reads only refs, so the first render's copy serves
+  }, [])
 
   const startMetronome = () => {
     let audioContext: AudioContext | null
@@ -429,7 +460,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
             >
               {/* The state word is mandatory: on a monochrome panel a lit
                   surface alone is ambiguous. */}
-              <span aria-hidden="true">{isPlaying ? "▶" : "■"}</span>
+              <span aria-hidden="true">{isPlaying ? "▶\uFE0E" : "■"}</span>
               <span>{isPlaying ? "Running" : "Stopped"}</span>
               <span className="sr-only">{isPlaying ? "Turn off" : "Turn on"} metronome</span>
             </Button>
@@ -517,7 +548,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
               className="w-full bg-fill-bright text-on-fill px-3 py-1 text-sm uppercase tracking-body text-center"
             >
               <span className="blink" aria-hidden="true">
-                ✳✳{" "}
+                {"✳\uFE0E✳\uFE0E "}
               </span>
               Fault: {audioError}
             </div>

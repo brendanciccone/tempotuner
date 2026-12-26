@@ -353,24 +353,41 @@ describe("AudioAnalyzer", () => {
     expect(onError).not.toHaveBeenCalled()
   })
 
-  it("does not request the microphone when cleanup() runs during the initial resume", async () => {
+  it("asks for the microphone even though resume() never settles", async () => {
+    // Regression: without a user gesture Chrome, Firefox and Safari leave
+    // resume() pending instead of rejecting it. initialize() awaited it first,
+    // so a first visit never requested the microphone and the panel sat on
+    // "Requesting microphone access" for good.
+    mockAudioContextResume.mockImplementation(() => new Promise<void>(() => {}))
+    vi.stubGlobal("AudioContext", createMockAudioContext({ state: "suspended" }))
+
+    const analyzer = new AudioAnalyzer(vi.fn())
+
+    expect(await analyzer.initialize()).toBe("needs-gesture")
+    expect(mockGetUserMedia).toHaveBeenCalledTimes(1)
+
+    await analyzer.cleanup()
+    mockAudioContextResume.mockReset().mockResolvedValue(undefined)
+  })
+
+  it("returns 'cancelled' when cleanup() runs while the context is still resuming", async () => {
     let finishResume: () => void = () => {
       throw new Error("resume was not called")
     }
-    mockAudioContextResume.mockImplementationOnce(
-      () => new Promise<void>((resolve) => (finishResume = resolve)),
-    )
+    mockAudioContextResume
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (finishResume = resolve)))
     vi.stubGlobal("AudioContext", createMockAudioContext({ state: "suspended" }))
 
     const analyzer = new AudioAnalyzer(vi.fn())
     const pending = analyzer.initialize()
-    await vi.waitFor(() => expect(mockAudioContextResume).toHaveBeenCalled())
+    await vi.waitFor(() => expect(mockAudioContextResume).toHaveBeenCalledTimes(2))
 
     await analyzer.cleanup()
     finishResume()
 
     expect(await pending).toBe("cancelled")
-    expect(mockGetUserMedia).not.toHaveBeenCalled()
+    expect(mockTrackStop).toHaveBeenCalledTimes(1)
   })
 
   it("returns 'needs-gesture' when the AudioContext stays suspended after resume()", async () => {

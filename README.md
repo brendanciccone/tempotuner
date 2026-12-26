@@ -57,7 +57,17 @@ The site is a static-assets-only Cloudflare Worker (`wrangler.jsonc`), live at *
 - **Delay and reverb calculator:** note durations in milliseconds for the current tempo
 - Runs on mobile and desktop and can be installed to the home screen. Everything happens in the browser; no audio leaves the device
 
-On iPhone the metronome asks Safari for a media audio session so the silent switch does not mute it.
+On iPhone the metronome asks Safari for a media audio session so the silent switch does not mute it. That needs iOS 16.4 or later.
+
+## Browser support
+
+| Browser | Oldest version |
+|---|---|
+| Safari, on macOS and iOS | 15.4 |
+| Chrome and Edge | 99 |
+| Firefox | 97 |
+
+Other browsers built on the same engines work from the matching version. The list is `BROWSER_TARGETS` in `astro.config.mjs`. Windows High Contrast and reduced motion are supported. In-app browsers (Instagram, TikTok and similar) often block the microphone, so open the site in a full browser to use the tuner.
 
 ## Project layout
 

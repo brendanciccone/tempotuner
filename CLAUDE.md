@@ -49,6 +49,8 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - Use `pnpm run deploy`, never `pnpm deploy`, which is a built-in pnpm command.
 - The build downloads VT323 and Silkscreen from Google Fonts and self-hosts them under `/_astro/fonts/`, so a build needs network access to `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
 - The production URL is written in two places: `site` in `astro.config.mjs` (OpenGraph tags, the canonical link and the sitemap) and the `Sitemap:` line in `public/robots.txt`. Change both together.
+- `BROWSER_TARGETS` in `astro.config.mjs` sets the oldest supported browsers for the JavaScript and the CSS, and `tests/integration/browser-support.test.ts` checks the built stylesheet. Tailwind's own optimizer stays off because its targets are fixed and newer.
+- Without a user gesture, `AudioContext.resume()` stays pending instead of rejecting. Use `resumeAudioContext()` from `utils/audio-context.ts`, never a bare `await context.resume()`.
 - `.astro` files are not linted: eslint-plugin-astro releases that understand Astro 7 need ESLint 10. `astro check` still type-checks them.
 - Astro 7.4 needs Node 22.23.4 or later. `.node-version` is `24`.
 

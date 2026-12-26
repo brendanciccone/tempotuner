@@ -140,17 +140,16 @@ describe("useTuner", () => {
   it("startWithGesture clears needsUserGesture when resume succeeds", async () => {
     // Mimic iOS Safari: resume() outside a user gesture resolves but leaves
     // state="suspended"; resume() inside a gesture actually transitions to
-    // "running". We approximate that by flipping state only on the 2nd call.
+    // "running".
     let currentState = "suspended"
-    let resumeCalls = 0
+    let inGesture = false
     class iOSLikeContext {
       get state() {
         return currentState
       }
       sampleRate = 44100
       resume = vi.fn().mockImplementation(async () => {
-        resumeCalls++
-        if (resumeCalls >= 2) currentState = "running"
+        if (inGesture) currentState = "running"
       })
       close = mockAudioContextClose
       createAnalyser = () => ({
@@ -171,11 +170,68 @@ describe("useTuner", () => {
       expect(result.current[0].needsUserGesture).toBe(true)
     })
 
+    inGesture = true
     await act(async () => {
       await result.current[1].startWithGesture()
     })
 
     expect(result.current[0].needsUserGesture).toBe(false)
+
+    unmount()
+  })
+
+  it("prompts when a call interrupts the audio, and clears the prompt when it ends", async () => {
+    // iOS parks the context while the page stays visible, so no
+    // visibilitychange fires. The analyser then repeats its last frame, which
+    // left the last note frozen on the panel.
+    const contexts: Array<{ state: string; onstatechange: (() => void) | null }> = []
+    const BaseContext = createMockAudioContext()
+    vi.stubGlobal(
+      "AudioContext",
+      class extends BaseContext {
+        onstatechange: (() => void) | null = null
+        constructor() {
+          super()
+          contexts.push(this)
+        }
+      },
+    )
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      for (let i = 0; i < buffer.length; i++) buffer[i] = 0.4 * Math.sin((2 * Math.PI * 440 * i) / 44100)
+    })
+
+    const { result, unmount } = renderHook(() => useTuner())
+    await waitFor(() => expect(result.current[0].currentNoteWithoutOctave).toBe("A"))
+
+    const changeState = (state: string) =>
+      act(() => {
+        contexts[0].state = state
+        contexts[0].onstatechange?.()
+      })
+
+    changeState("interrupted")
+    expect(result.current[0].needsUserGesture).toBe(true)
+    expect(result.current[0].currentNoteWithoutOctave).toBeNull()
+
+    changeState("running")
+    expect(result.current[0].needsUserGesture).toBe(false)
+    await waitFor(() => expect(result.current[0].currentNoteWithoutOctave).toBe("A"))
+
+    unmount()
+    mockGetFloatTimeDomainData.mockReset()
+  })
+
+  it("reports a microphone that is unplugged while the tuner is running", async () => {
+    // Regression: the track ended silently and the panel said "awaiting
+    // signal" for ever, with no way to retry.
+    const track: { stop: () => void; onended?: () => void } = { stop: mockTrackStop }
+    mockGetUserMedia.mockResolvedValue({ getTracks: () => [track] })
+
+    const { result, unmount } = renderHook(() => useTuner())
+    await waitFor(() => expect(result.current[0].isInitializing).toBe(false))
+
+    act(() => track.onended?.())
+    expect(result.current[0].error).toMatch(/disconnected/i)
 
     unmount()
   })

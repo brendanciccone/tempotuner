@@ -26,6 +26,7 @@ class MockAudioContext {
   static resumeError: DOMException | null = null
 
   state: AudioContextState = MockAudioContext.startState
+  onstatechange: (() => void) | null = null
   currentTime = 0
   destination = {}
   oscillators: MockOscillator[] = []
@@ -246,6 +247,60 @@ describe("metronome without Web Audio", () => {
 })
 
 // ----------------------------------------------------------------
+// Interruptions: on iOS a phone call or Siri parks the context
+// ----------------------------------------------------------------
+
+describe("metronome interruptions", () => {
+  const interrupt = async (context: MockAudioContext) => {
+    await act(async () => {
+      context.state = "suspended"
+      context.onstatechange?.()
+      await vi.advanceTimersByTimeAsync(600)
+    })
+  }
+
+  const startRunning = async () => {
+    renderMetronome()
+    await act(async () => {
+      toggle()
+    })
+    return onlyContext()
+  }
+
+  it("resumes and keeps running when the browser allows it", async () => {
+    const context = await startRunning()
+
+    await interrupt(context)
+
+    expect(context.state).toBe("running")
+    expect(screen.getByRole("button", { name: /metronome/i })).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("stops and says so when the audio will not come back", async () => {
+    const context = await startRunning()
+    context.resume.mockImplementation(() => new Promise<void>(() => {}))
+
+    await interrupt(context)
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/couldn't start audio/i)
+    expect(screen.getByRole("button", { name: /metronome/i })).toHaveAttribute("aria-pressed", "false")
+  })
+
+  it("ignores the suspend its own stop button causes", async () => {
+    const context = await startRunning()
+    await act(async () => {
+      toggle()
+    })
+    context.resume.mockClear()
+
+    await interrupt(context)
+
+    expect(context.resume).not.toHaveBeenCalled()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+})
+
+// ----------------------------------------------------------------
 // Scheduling
 // ----------------------------------------------------------------
 
@@ -319,6 +374,28 @@ describe("metronome scheduling", () => {
     const before = context.oscillators.length
     advanceClock(context, 2)
     expect(context.oscillators).toHaveLength(before)
+  })
+
+  it("drops the beats missed while its timer was frozen", () => {
+    // Regression: a locked phone stops timers while the audio clock can keep
+    // running. On return every missed click was scheduled in the past, and Web
+    // Audio starts those at once: a minute away was 120 clicks in one burst.
+    renderMetronome(120)
+    toggle()
+    const context = onlyContext()
+    advanceClock(context, 0.05) // first click at 0.1
+
+    act(() => {
+      context.currentTime = 60.3
+      vi.advanceTimersByTime(20)
+    })
+    for (let i = 0; i < 10; i++) advanceClock(context, 0.05)
+
+    const later = context.oscillators.slice(1)
+    // Still on the grid the first click set: 0.1 + n * 0.5, 121 beats on. In
+    // 4/4 beat 121 is the second of its measure, so it is not accented.
+    expect(later.map((osc) => Number((osc.start.mock.calls[0][0] as number).toFixed(3)))).toEqual([60.6])
+    expect(later[0].frequency.value).toBe(clickVoiceForAccent("regular").frequency)
   })
 
   it("queues further ahead while the tab is hidden", () => {

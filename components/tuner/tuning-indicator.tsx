@@ -54,7 +54,7 @@ export function TuningIndicator({ cents, tuningStatus, signalDetected }: TuningI
           data-testid="in-tune-zone"
           className={cn(
             "absolute inset-y-0 border-x-2",
-            isInTune ? "border-fill bg-fill/12" : "border-ink-faint",
+            isInTune ? "border-fill bg-fill-wash" : "border-ink-faint",
           )}
           style={{ left: `${50 - zoneHalfWidth}%`, width: `${zoneHalfWidth * 2}%` }}
         />
@@ -108,7 +108,7 @@ export function TuningIndicator({ cents, tuningStatus, signalDetected }: TuningI
         )}
         {isInTune && (
           <span>
-            <span aria-hidden="true">✳</span> Status:In Tune <span aria-hidden="true">✳</span>
+            <span aria-hidden="true">{"✳\uFE0E"}</span> Status:In Tune <span aria-hidden="true">{"✳\uFE0E"}</span>
           </span>
         )}
         {(!signalDetected || tuningStatus === null) && <span>Status:Awaiting Signal</span>}

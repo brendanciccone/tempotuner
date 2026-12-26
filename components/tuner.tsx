@@ -62,13 +62,13 @@ export default function Tuner() {
             </div>
           )}
 
-          {/* Tap-to-start prompt for iOS Safari (AudioContext requires user gesture). */}
+          {/* Tap-to-start prompt (autoplay rules hold audio until a user gesture). */}
           {state.needsUserGesture && !state.error && (
             <div className="w-full mb-4 flex flex-col items-center gap-2">
               {/* No aria-label: it would shadow the visible text and leave
                   speech-input users unable to say what they can see. */}
               <Button onClick={handleStartWithGesture}>
-                <span aria-hidden="true">✳</span> Tap to start tuner
+                <span aria-hidden="true">{"✳\uFE0E"}</span> Tap to start tuner
               </Button>
               <p className="text-sm text-ink-dim text-center uppercase tracking-body">
                 Your browser needs a tap to enable the microphone.
@@ -95,7 +95,7 @@ export default function Tuner() {
             >
               <div className="w-full bg-fill-bright text-on-fill px-3 py-1 text-sm uppercase tracking-body text-center">
                 <span className="blink" aria-hidden="true">
-                  ✳✳{" "}
+                  {"✳\uFE0E✳\uFE0E "}
                 </span>
                 Fault: {state.error}
               </div>

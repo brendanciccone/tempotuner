@@ -77,6 +77,9 @@
   /* Inverse video (solid discharge block, dark text) */
   --fill: var(--phosphor-90);
   --fill-bright: var(--phosphor-100);
+  /* --phosphor-90 at 12%. Written out because Tailwind's bg-fill/12 falls back
+     to the solid fill where color-mix() is missing, which hid the needle. */
+  --fill-wash: rgba(0, 227, 76, 0.12);
 
   --stroke: var(--phosphor-90);
   --stroke-dim: var(--phosphor-50);
@@ -160,6 +163,7 @@
   --color-ink-trace: var(--ink-trace);
   --color-fill: var(--fill);
   --color-fill-bright: var(--fill-bright);
+  --color-fill-wash: var(--fill-wash);
   --color-on-fill: var(--on-fill);
   --color-stroke: var(--stroke);
   --color-stroke-dim: var(--stroke-dim);
@@ -361,8 +365,9 @@
     inset: 0;
     z-index: 1;
     pointer-events: none;
+    /* No -webkit- copy: the build adds it. Written by hand after this line, it
+       made the minifier drop this one, and only Safari drew the bleed. */
     backdrop-filter: blur(3.5px) brightness(1.22) saturate(1.08);
-    -webkit-backdrop-filter: blur(3.5px) brightness(1.22) saturate(1.08);
     mix-blend-mode: screen;
     opacity: 0.34;
     mask-image: radial-gradient(125% 125% at 50% 48%, #000 50%, rgba(0, 0, 0, 0.4) 100%);
@@ -551,6 +556,32 @@
    that carry the layout, and keep inverse video — "the machine is speaking" is
    information, not decoration. */
 @media (forced-colors: active) {
+  /* The ramp in system colours, which forced colours leave alone. Any other
+     background is erased, and with it the needle, the switch thumbs, the lit
+     beat and the selected tab, which are nothing but background. */
+  :root {
+    --screen: Canvas;
+    --screen-raised: Canvas;
+    --screen-well: Canvas;
+    --phosphor-100: CanvasText;
+    --phosphor-90: CanvasText;
+    --phosphor-70: CanvasText;
+    --phosphor-50: CanvasText;
+    --phosphor-30: GrayText;
+    --fill: Highlight;
+    --fill-bright: Highlight;
+    --fill-wash: Canvas;
+    --on-fill: HighlightText;
+    --glow-text: none;
+    --glow-box: none;
+  }
+
+  /* System colours are already in place, so nothing is left to force. Turning
+     it off stops the browser painting a Canvas plate behind inverse text. */
+  body {
+    forced-color-adjust: none;
+  }
+
   .ac-glass {
     display: none;
   }
