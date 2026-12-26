@@ -19,6 +19,23 @@ export const MAX_FREQUENCY = 4186.0 // C8 - highest piano note
  */
 export const PITCH_SEARCH_FLOOR = MIN_FREQUENCY * 2 ** (-50 / 1200)
 
+// How the detector picks the dip that is the period. Set by trying a range of
+// each on 337 recorded notes of 13 instruments, as recorded and as a phone
+// would hear them across a room.
+/** A frame whose deepest dip is no lower than this has no clear pitch. */
+const CLEAR_PITCH = 0.15
+/** Dips up to here are weighed against the deepest: noise lifts them all, the first most. */
+const DIP_LIMIT = 0.2
+/** The first dip within this many times the deepest is the period... */
+const DEPTH_RATIO = 2
+/** ...give or take this, because a clean tone's dips all come down to nearly nothing. */
+const DEPTH_SLACK = 0.01
+/**
+ * Below this many samples a dip is too narrow to measure its depth, so the
+ * first clear one counts. That is above A#6 at 48kHz.
+ */
+const SHORT_LAG = 26
+
 export const FREQUENCY_BUFFER_SIZE = 9 // Median filter buffer (odd number for true median, larger = more stable)
 
 // AnalyserNode accepts frames of 32 to 32768 samples. 8192 is the floor this
@@ -113,31 +130,43 @@ export const detectPitchYIN = (buffer: Float32Array<ArrayBuffer>, sampleRate: nu
     }
   }
 
-  // Step 3: Absolute threshold
-  // Find the first tau where CMNDF dips below threshold. A frame with no such
-  // dip has no clear pitch. That is what keeps noise off the panel at any
-  // level, so there is no fallback to the best of a bad lot.
-  const threshold = 0.15
-
-  let bestTau = -1
+  // Step 3: Pick the dip that is the period
+  // Every multiple of the period has a dip about as deep as its own, so it is
+  // the first of the deep ones. A frame with no deep dip has no clear pitch:
+  // that is what keeps noise off the panel at any level, so there is no
+  // fallback to the best of a bad lot.
+  const lags: number[] = []
+  const depths: number[] = []
+  let deepest = 1
 
   for (let tau = tauMin; tau < tauMax; tau++) {
-    if (yinBuffer[tau] < threshold) {
-      // Take the lowest point of the whole dip, not the first place it stops
-      // falling. A low note's dip is wide, and noise puts ripples on its near
-      // side: stopping at the first one read a quiet E1 up to 21 cents sharp.
-      bestTau = tau
-      while (tau + 1 < tauMax && yinBuffer[tau + 1] < threshold) {
-        tau++
-        if (yinBuffer[tau] < yinBuffer[bestTau]) bestTau = tau
-      }
-      break
+    if (yinBuffer[tau] >= DIP_LIMIT) continue
+
+    // Take the lowest point of the whole dip, not the first place it stops
+    // falling. A low note's dip is wide, and noise puts ripples on its near
+    // side: stopping at the first one read a quiet E1 up to 21 cents sharp.
+    let lowest = tau
+    while (tau + 1 < tauMax && yinBuffer[tau + 1] < DIP_LIMIT) {
+      tau++
+      if (yinBuffer[tau] < yinBuffer[lowest]) lowest = tau
     }
+
+    const depth = yinBuffer[lowest] * depthBetweenSamples(difference, lowest)
+    lags.push(lowest)
+    depths.push(depth)
+    deepest = Math.min(deepest, depth)
   }
 
-  if (bestTau < 0) {
+  if (deepest >= CLEAR_PITCH) {
     return 0
   }
+
+  // The first dip under a fixed level is not enough. As a string rings on, its
+  // second harmonic can outlast the first, and half the period then dips well
+  // under any usable level: an acoustic guitar's A3 read as A4 within a second.
+  // It is still many times shallower than the dip at the period itself.
+  const limit = deepest * DEPTH_RATIO + DEPTH_SLACK
+  const bestTau = lags[depths.findIndex((depth, i) => depth <= (lags[i] < SHORT_LAG ? CLEAR_PITCH : limit))]
 
   // A minimum on the last lag searched is the edge of the window, not a
   // period: the true period is below the search floor, or (at rates the frame
@@ -249,6 +278,19 @@ export const differenceFunction = (
 }
 
 /**
+ * How deep a dip really goes, as a share of its lowest sample. The bottom falls
+ * between two samples, and the shorter the period the more of it they miss,
+ * which would make a later multiple look like the better match.
+ */
+const depthBetweenSamples = (curve: Float32Array, tau: number): number => {
+  const [before, lowest, after] = [curve[tau - 1], curve[tau], curve[tau + 1]]
+  const bend = before - 2 * lowest + after
+  if (bend <= 0 || lowest <= 0) return 1
+
+  return Math.max(0, 1 - (before - after) ** 2 / (8 * bend * lowest))
+}
+
+/**
  * Parabolic interpolation to refine the pitch estimate
  * Fits a parabola through three points and finds the minimum
  */
@@ -315,7 +357,7 @@ export const isFrequencyConsistent = (
  * Calculate cents between a detected frequency and a target note frequency
  */
 export const centsFromFrequencies = (detected: number, target: number): number => {
-  return Math.round(1200 * Math.log2(detected / target))
+  return 1200 * Math.log2(detected / target)
 }
 
 /**

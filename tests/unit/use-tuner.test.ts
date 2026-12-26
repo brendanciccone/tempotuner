@@ -721,6 +721,87 @@ describe("NoteDetector", () => {
     expect(result!.noteName).toBe("A#")
   })
 
+  describe("over time", () => {
+    const FRAME_MS = 35
+    beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }))
+    afterEach(() => vi.useRealTimers())
+
+    /** Plays readings into a detector, one a frame, and lists what the panel says after each. */
+    const play = (detector: NoteDetector, frequencies: number[], level: (i: number) => number = () => 0.05) =>
+      frequencies.map((frequency, i) => {
+        vi.advanceTimersByTime(FRAME_MS)
+        detector.hear(level(i))
+        return detector.detectNote(frequency, 440, false)
+      })
+    const steady = (frequency: number, seconds: number) => Array<number>(Math.round((seconds * 1000) / FRAME_MS)).fill(frequency)
+    const cents = (offsets: number[]) => offsets.map((offset) => 440 * 2 ** (offset / 1200))
+    const fading = (i: number) => 0.05 * 0.97 ** i
+
+    // Regression: an octave from the note on the panel was always put down to a
+    // slip of the detector, so low E and then its 12th fret read E2 twice.
+    it.each([
+      ["up", 82.41, 164.81, "E3"],
+      ["down", 146.83, 73.42, "D2"],
+    ])("follows a string plucked an octave %s", (_, first, second, note) => {
+      const detector = new NoteDetector()
+      play(detector, steady(first, 1.5), fading)
+      const shown = play(detector, steady(second, 1), fading)
+      expect(shown[Math.round(400 / FRAME_MS)]?.note).toBe(note)
+      expect(shown.at(-1)?.note).toBe(note)
+    })
+
+    it("keeps a fading note in its octave when the detector slips", () => {
+      const detector = new NoteDetector()
+      const slips = Array.from({ length: 80 }, (_, i) => (i > 30 && i % 20 < 12 ? 440 : 220))
+      const shown = play(detector, slips, fading).map((result) => result?.note)
+      expect(new Set(shown.filter(Boolean))).toEqual(new Set(["A3"]))
+    })
+
+    it("follows a slide up an octave, which has no attack, within a second", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(220, 1.5))
+      const shown = play(detector, steady(440, 1.2))
+      expect(shown[Math.round(500 / FRAME_MS)]?.note).toBe("A3")
+      expect(shown.at(-1)?.note).toBe("A4")
+    })
+
+    it("calls a note in tune within 3 cents, and keeps it there until it is more than 5 out", () => {
+      const detector = new NoteDetector()
+      const statusAt = (offset: number) => play(detector, steady(cents([offset])[0], 1.5)).at(-1)?.tuningStatus
+      expect(statusAt(5)).toBe("sharp")
+      expect(statusAt(2.5)).toBe("in-tune")
+      expect(statusAt(4.8)).toBe("in-tune")
+      expect(statusAt(-4.8)).toBe("in-tune")
+      expect(statusAt(-7)).toBe("flat")
+      expect(statusAt(-4.8)).toBe("flat")
+    })
+
+    it("holds the next note to 3 cents too, however the last one stood", () => {
+      const detector = new NoteDetector()
+      play(detector, steady(440, 1))
+      const next = play(detector, steady(493.88 * 2 ** (4.5 / 1200), 1)).at(-1)
+      expect(next).toMatchObject({ note: "B4", tuningStatus: "sharp" })
+    })
+
+    it("holds the panel still while a string wavers between two numbers", () => {
+      const detector = new NoteDetector()
+      const wavering = cents(Array.from({ length: 200 }, (_, i) => 1.5 + 0.45 * Math.sin(i / 6)))
+      const shown = play(detector, wavering).filter((result) => result !== null)
+      const readouts = new Set(shown.slice(20).map((result) => `${result.cents} ${result.smoothedFrequency}`))
+      expect(readouts.size).toBe(1)
+    })
+
+    it("follows a string being tuned, with the cents and the frequency in step", () => {
+      const detector = new NoteDetector()
+      const turning = cents(Array.from({ length: 120 }, (_, i) => -30 + i / 4))
+      const shown = play(detector, turning).filter((result) => result !== null)
+      for (const { cents: shownCents, smoothedFrequency } of shown) {
+        expect(Math.abs(centsFromFrequencies(smoothedFrequency, 440) - shownCents)).toBeLessThan(1.1)
+      }
+      expect(Math.abs(shown.at(-1)?.cents ?? NaN)).toBeLessThanOrEqual(3)
+    })
+  })
+
   it("reset() clears all state", () => {
     const detector = new NoteDetector()
 

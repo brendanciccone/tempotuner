@@ -24,6 +24,9 @@ export interface NoteDetectionResult {
 const EMA_ALPHA_SLOW = 0.2 // Fine-tuning same note: very smooth needle
 const EMA_ALPHA_FAST = 0.6 // Large change (new note settling): fast response
 const EMA_ADAPT_THRESHOLD = 10 // Cents difference that triggers faster alpha
+// How far the smoothed pitch has to move before the panel follows it, in cents.
+// Rounding alone lets a string that wavers between two numbers flicker.
+const PANEL_HOLD_CENTS = 1
 
 // Time-based rejection: reject inconsistent readings for up to this many ms before accepting a new note
 const REJECTION_WINDOW_MS = 120
@@ -34,17 +37,28 @@ const REJECTION_WINDOW_MS = 120
 const FIRST_NOTE_READINGS = 4
 const FIRST_NOTE_MAX_DRIFT_CENTS = 50
 
+// A string being plucked: the sound gets this many times louder than its
+// quietest over the last ATTACK_FRAMES frames. For ATTACK_MS after it, an octave
+// jump is taken for a new note.
+const ATTACK_RISE = 1.4
+const ATTACK_FRAMES = 10
+const ATTACK_MS = 500
+// Without a pluck an octave jump is far more likely a slip of the detector, but
+// not for as long as this: a slide or a singer makes no attack.
+const OCTAVE_SLIP_MS = 800
+
 /**
  * NoteDetector class handles pitch-to-note conversion with smoothing
  *
  * Pipeline (order matters):
- * 1. Octave error correction against recent history
+ * 1. Octave slips put right against recent history, unless a new note was just played
  * 2. Reject inconsistent readings (time-windowed, not frame-counted)
  * 3. Median filter for outlier rejection
  * 4. Note detection from median (NOT from EMA — so EMA doesn't delay note switching)
  * 5. Note hysteresis to prevent note-name flickering
  * 6. Cents computed against the LOCKED note's exact frequency (not the detected note)
- * 7. Adaptive EMA for smooth cents + frequency display
+ * 7. Adaptive EMA for a smooth needle, and the panel held still between real moves
+ * 8. In tune or not, with a wider window to stay in tune than to get there
  */
 export class NoteDetector {
   private frequencyBuffer: number[] = []
@@ -53,14 +67,22 @@ export class NoteDetector {
   private noteHoldCounter: number = 0
   private readonly noteHoldThreshold: number = 3
 
-  // EMA state
+  // EMA state, against the note on the panel
   private smoothedCents: number = 0
-  private smoothedFrequency: number = 0
-  private hasSmoothedValues: boolean = false
+
+  // What the panel says, null until it has said something about this note
+  private shownCents: number | null = null
+  private shownFrequency: number = 0
+  private tuningStatus: TuningStatus | null = null
 
   // Time-based rejection instead of frame-counting
   private firstRejectionTime: number = 0
   private isRejecting: boolean = false
+
+  // Telling a new note an octave away from a slip of the detector
+  private recentLevels: number[] = []
+  private attackTime: number = -Infinity
+  private octaveSlipTime: number | null = null
 
   constructor(bufferSize = FREQUENCY_BUFFER_SIZE) {
     this.bufferSize = bufferSize
@@ -78,6 +100,26 @@ export class NoteDetector {
     return EMA_ALPHA_SLOW + t * (EMA_ALPHA_FAST - EMA_ALPHA_SLOW)
   }
 
+  /** Takes the level of every frame, pitched or not, to notice a string being plucked. */
+  hear(level: number): void {
+    if (level > ATTACK_RISE * Math.min(...this.recentLevels)) this.attackTime = Date.now()
+    this.recentLevels.push(level)
+    if (this.recentLevels.length > ATTACK_FRAMES) this.recentLevels.shift()
+  }
+
+  /** Puts right a reading an octave off the note on the panel, if it is a slip. */
+  private correctOctaveSlip(frequency: number, now: number): number {
+    const corrected = correctOctaveError(frequency, this.frequencyBuffer)
+    if (corrected === frequency) {
+      this.octaveSlipTime = null
+      return frequency
+    }
+
+    this.octaveSlipTime ??= now
+    const isNewNote = now - this.attackTime < ATTACK_MS || now - this.octaveSlipTime >= OCTAVE_SLIP_MS
+    return isNewNote ? frequency : corrected
+  }
+
   detectNote(
     frequency: number,
     referenceFreq: number,
@@ -88,8 +130,7 @@ export class NoteDetector {
 
     const now = Date.now()
 
-    // Correct potential octave errors based on recent history
-    const correctedFrequency = correctOctaveError(frequency, this.frequencyBuffer)
+    const correctedFrequency = this.correctOctaveSlip(frequency, now)
 
     // Check consistency with recent readings
     const isConsistent = isFrequencyConsistent(correctedFrequency, this.frequencyBuffer)
@@ -103,8 +144,8 @@ export class NoteDetector {
 
       if (now - this.firstRejectionTime < REJECTION_WINDOW_MS) {
         // Still within rejection window — return locked values if available
-        if (this.lastValidNoteInfo && this.hasSmoothedValues) {
-          return this.buildLockedResult(this.lastValidNoteInfo, this.smoothedFrequency)
+        if (this.lastValidNoteInfo) {
+          return this.buildResult(this.lastValidNoteInfo, this.smoothedFrequency(this.lastValidNoteInfo))
         }
         return null
       }
@@ -114,6 +155,7 @@ export class NoteDetector {
       this.lastValidNoteInfo = null
       this.noteHoldCounter = 0
       this.isRejecting = false
+      this.octaveSlipTime = null
     } else {
       this.isRejecting = false
     }
@@ -141,9 +183,6 @@ export class NoteDetector {
     // Determine the note from median frequency
     const noteInfo = findTarget(medianFrequency, referenceFreq, useFlats, instrument, this.lastValidNoteInfo?.note)
 
-    // Confidence based on buffer fill
-    const confidence = this.frequencyBuffer.length / this.bufferSize
-
     // --- Note hysteresis ---
     const currentNote = noteInfo.note
 
@@ -151,12 +190,7 @@ export class NoteDetector {
       // Initial state: require consistent readings before displaying
       this.noteHoldCounter++
       if (this.noteHoldCounter >= FIRST_NOTE_READINGS) {
-        this.lastValidNoteInfo = noteInfo
-        this.noteHoldCounter = 0
-        // Initialize EMA from this first confirmed note
-        this.smoothedCents = noteInfo.cents
-        this.smoothedFrequency = medianFrequency
-        this.hasSmoothedValues = true
+        this.settleOn(noteInfo, medianFrequency)
       } else {
         return null
       }
@@ -164,15 +198,10 @@ export class NoteDetector {
       // Different note — apply hysteresis
       this.noteHoldCounter++
       if (this.noteHoldCounter >= this.noteHoldThreshold) {
-        // Switch to new note
-        this.lastValidNoteInfo = noteInfo
-        this.noteHoldCounter = 0
-        // Reset EMA to the new note's values so there's no pull from the old note
-        this.smoothedCents = noteInfo.cents
-        this.smoothedFrequency = medianFrequency
+        this.settleOn(noteInfo, medianFrequency)
       } else {
         // Still locked on old note — compute cents against LOCKED note's exact frequency
-        return this.buildLockedResult(this.lastValidNoteInfo, medianFrequency)
+        return this.buildResult(this.lastValidNoteInfo, medianFrequency)
       }
     } else {
       // Same note — reset counter, update stored info
@@ -180,66 +209,42 @@ export class NoteDetector {
       this.lastValidNoteInfo = noteInfo
     }
 
-    // --- Compute display values against the confirmed note ---
-    const lockedNote = this.lastValidNoteInfo
-    const rawCents = centsFromFrequencies(medianFrequency, lockedNote.exactFrequency)
+    return this.buildResult(noteInfo, medianFrequency)
+  }
 
-    // Adaptive EMA smoothing
-    if (this.hasSmoothedValues) {
-      const centsAlpha = this.adaptiveAlpha(rawCents, this.smoothedCents)
-      this.smoothedCents += centsAlpha * (rawCents - this.smoothedCents)
+  /** Put a new note on the panel, with no pull from the one before it. */
+  private settleOn(noteInfo: NoteInfo, medianFrequency: number): void {
+    this.lastValidNoteInfo = noteInfo
+    this.noteHoldCounter = 0
+    this.smoothedCents = centsFromFrequencies(medianFrequency, noteInfo.exactFrequency)
+    this.shownCents = null
+    this.tuningStatus = null
+  }
 
-      const freqAlpha = this.adaptiveAlpha(medianFrequency, this.smoothedFrequency)
-      this.smoothedFrequency += freqAlpha * (medianFrequency - this.smoothedFrequency)
-    } else {
-      this.smoothedCents = rawCents
-      this.smoothedFrequency = medianFrequency
-      this.hasSmoothedValues = true
-    }
-
-    const displayCents = Math.round(this.smoothedCents)
-    const tuningStatus = tuningStatusOf(displayCents)
-
-    return {
-      ...lockedNote,
-      frequency: medianFrequency,
-      cents: displayCents,
-      tuningStatus,
-      smoothedFrequency: Math.round(this.smoothedFrequency * 10) / 10,
-      confidence,
-      isLocked: true,
-    }
+  private smoothedFrequency(lockedNote: NoteInfo): number {
+    return lockedNote.exactFrequency * 2 ** (this.smoothedCents / 1200)
   }
 
   /**
    * Build a result for the locked note, computing cents from the current median
    * frequency against the locked note's exact frequency (not the detected note).
    */
-  private buildLockedResult(lockedNote: NoteInfo, currentMedian: number): NoteDetectionResult {
+  private buildResult(lockedNote: NoteInfo, currentMedian: number): NoteDetectionResult {
     const rawCents = centsFromFrequencies(currentMedian, lockedNote.exactFrequency)
+    this.smoothedCents += this.adaptiveAlpha(rawCents, this.smoothedCents) * (rawCents - this.smoothedCents)
 
-    // Still update EMA even while locked so the display stays smooth
-    if (this.hasSmoothedValues) {
-      const centsAlpha = this.adaptiveAlpha(rawCents, this.smoothedCents)
-      this.smoothedCents += centsAlpha * (rawCents - this.smoothedCents)
-
-      const freqAlpha = this.adaptiveAlpha(currentMedian, this.smoothedFrequency)
-      this.smoothedFrequency += freqAlpha * (currentMedian - this.smoothedFrequency)
-    } else {
-      this.smoothedCents = rawCents
-      this.smoothedFrequency = currentMedian
-      this.hasSmoothedValues = true
+    if (this.shownCents === null || Math.abs(this.smoothedCents - this.shownCents) > PANEL_HOLD_CENTS) {
+      this.shownCents = Math.round(this.smoothedCents)
+      this.shownFrequency = Math.round(this.smoothedFrequency(lockedNote) * 10) / 10
     }
-
-    const displayCents = Math.round(this.smoothedCents)
-    const tuningStatus = tuningStatusOf(displayCents)
+    this.tuningStatus = tuningStatusOf(this.shownCents, this.tuningStatus)
 
     return {
       ...lockedNote,
       frequency: currentMedian,
-      cents: displayCents,
-      tuningStatus,
-      smoothedFrequency: Math.round(this.smoothedFrequency * 10) / 10,
+      cents: this.shownCents,
+      tuningStatus: this.tuningStatus,
+      smoothedFrequency: this.shownFrequency,
       confidence: this.frequencyBuffer.length / this.bufferSize,
       isLocked: true,
     }
@@ -250,10 +255,11 @@ export class NoteDetector {
     this.lastValidNoteInfo = null
     this.noteHoldCounter = 0
     this.smoothedCents = 0
-    this.smoothedFrequency = 0
-    this.hasSmoothedValues = false
+    this.shownCents = null
+    this.tuningStatus = null
     this.isRejecting = false
     this.firstRejectionTime = 0
+    this.octaveSlipTime = null
   }
 
   getBufferFillRatio(): number {

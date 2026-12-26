@@ -135,6 +135,7 @@ export function useTuner(isPaused = false): [TunerState, TunerActions] {
 
     const rms = getRMS(buffer)
     setLevel(inputLevel(rms))
+    noteDetectorRef.current.hear(rms)
     const frequency = audioAnalyzerRef.current.detectPitch(buffer)
     // The floor is half a semitone under A0, not A0 itself: a flat A0 is
     // still A0, and cutting at exactly 27.5Hz dropped it.

@@ -64,6 +64,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - Production is the Worker's own URL; no custom domain is attached.
 - Railway hosting is retired. The site moved from Next.js to Astro in November 2026 and has no server code or environment variables; no audio leaves the browser.
 - The Studio Rack theme replaced a green console theme adapted from a BSD-licensed project in December 2026. It was written from scratch so that project's notice could go: do not bring its styles back from git history.
+- In tune means within 3 cents, and a note stays in tune until it is more than 5 out, so the lamp does not flicker. The owner wants the tuner steady rather than jumpy: the panel only moves once the pitch has moved by a cent.
 - Studio Rack is the only theme. Don't add alternatives, a light or dark variant, or a theme switcher. The `forced-colors` block is not a theme: it is what keeps the app usable in Windows High Contrast, so it stays.
 
 ## Open questions

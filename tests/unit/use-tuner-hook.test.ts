@@ -491,6 +491,23 @@ describe("useTuner", () => {
       unmount()
     })
 
+    it("follows a string plucked an octave higher", async () => {
+      let frame = 0
+      mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+        const [frequency, age] = frame < 50 ? [82.41, frame] : [164.81, frame - 50]
+        frame++
+        for (let i = 0; i < buffer.length; i++) {
+          buffer[i] = 0.1 * 0.96 ** age * Math.sin((2 * Math.PI * frequency * i) / 44100)
+        }
+      })
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(1500)
+      expect(result.current[0].currentNote).toBe("E2")
+      await pass(1000)
+      expect(result.current[0].currentNote).toBe("E3")
+      unmount()
+    })
+
     it("shows nothing for a pitch that keeps breaking up", async () => {
       hear(0.1, (frame) => (frame % 3 === 2 ? 0 : 440))
       const { result, unmount } = renderHook(() => useTuner())

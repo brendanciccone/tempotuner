@@ -278,6 +278,44 @@ describe("detectPitchYIN", () => {
     expect(Math.abs(centsBetween(detected, 110))).toBeLessThan(1)
   })
 
+  // Regression: a string's second harmonic can outlast its first, and the first
+  // clear dip was then the one at half the period. Levels in dB of the first
+  // four partials, measured on recordings of an acoustic guitar as it rang on.
+  it.each([
+    ["A3, a second and a half in", 220, [-20, 0, -27, -31]],
+    ["G#3, two and a half seconds in", 207.65, [-17, 0, -36, -50]],
+    ["E2, two and a half seconds in", 82.41, [-20, 0, -34, -23]],
+  ])("does not read a ringing string an octave high: %s", (_, frequency, levels) => {
+    const [first, ...rest] = levels.map((level) => 0.1 * 10 ** (level / 20))
+    const ringing = tone(frequency, { amplitude: first, harmonics: rest.map((level) => level / first) })
+    expect(Math.abs(centsBetween(detectPitchYIN(ringing, SAMPLE_RATE), frequency))).toBeLessThan(2)
+  })
+
+  // Regression: the noise of the pick and the guitar's own body, which rings
+  // near 200Hz, lift the dip at a G4's period over the level that counted as
+  // clear. The one at twice the period then got in first.
+  it("does not read the start of a pluck an octave low", () => {
+    const [frequency, body] = [392, 196]
+    const thump = tone(body, { amplitude: 0.02 })
+    const pluck = tone(frequency, { amplitude: 0.1, harmonics: [0, 0.3] }).map((sample, i) => sample + thump[i])
+    const noise = seededNoise(FRAME, 1)
+    const gain = getRMS(pluck) / getRMS(noise) / 10 ** (10 / 20)
+    const detected = detectPitchYIN(pluck.map((sample, i) => sample + gain * noise[i]), SAMPLE_RATE)
+    expect(Math.abs(centsBetween(detected, frequency))).toBeLessThan(10)
+  })
+
+  // A period of a few samples hardly ever falls on a whole one, which makes its
+  // dip look shallower than those at two or three times the period.
+  it.each([16000, 44100, 48000, 96000])("reads every half semitone of a bright tone in its own octave at %d Hz", (rate) => {
+    const length = analysisFrameSize(rate)
+    for (let midi = 21; midi <= 104; midi += 0.5) {
+      const frequency = 440 * 2 ** ((midi - 69) / 12)
+      const harmonics = [1 / 2, 1 / 3, 1 / 4, 1 / 5].filter((_, i) => (i + 2) * frequency < rate / 2)
+      const detected = detectPitchYIN(tone(frequency, { sampleRate: rate, length, amplitude: 0.1, harmonics }), rate)
+      expect(Math.abs(centsBetween(detected, frequency)), `${frequency.toFixed(1)} Hz read ${detected.toFixed(1)}`).toBeLessThan(50)
+    }
+  })
+
   it("reads correctly at a 48kHz device rate", () => {
     // The AudioContext now runs at the device's own rate, which is 48kHz on
     // most hardware, so detection cannot assume 44.1kHz.

@@ -1,7 +1,14 @@
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { TuningIndicator } from "@/components/tuner/tuning-indicator"
-import { IN_TUNE_CENTS, METER_RANGE_CENTS, findClosestNote, DEFAULT_A4_FREQ } from "@/utils/note-utils"
+import {
+  DEFAULT_A4_FREQ,
+  findClosestNote,
+  IN_TUNE_CENTS,
+  METER_RANGE_CENTS,
+  STAYS_IN_TUNE_CENTS,
+  tuningStatusOf,
+} from "@/utils/note-utils"
 
 afterEach(cleanup)
 
@@ -43,10 +50,10 @@ describe("tuning meter geometry", () => {
   it("puts the needle exactly on the zone edges at the in-tune boundary", () => {
     // Regression: the needle and the zone once used different scales, so the
     // needle could sit inside the zone while the panel read "sharp".
-    const { container: sharpEdge } = renderAt(IN_TUNE_CENTS, "in-tune")
+    const { container: sharpEdge } = renderAt(STAYS_IN_TUNE_CENTS, "in-tune")
     expect(needleAngle(sharpEdge)).toBeCloseTo(zoneBounds(sharpEdge).to, 2)
 
-    const { container: flatEdge } = renderAt(-IN_TUNE_CENTS, "in-tune")
+    const { container: flatEdge } = renderAt(-STAYS_IN_TUNE_CENTS, "in-tune")
     expect(needleAngle(flatEdge)).toBeCloseTo(zoneBounds(flatEdge).from, 2)
   })
 
@@ -94,6 +101,23 @@ describe("meter agrees with the classifier", () => {
       expect(insideZone, `${reported} cents: status ${tuningStatus}, needle at ${angle} degrees`).toBe(
         tuningStatus === "in-tune",
       )
+      cleanup()
+    }
+  })
+
+  it("draws the zone a note still has to reach until it is in tune", () => {
+    const { container } = renderAt(IN_TUNE_CENTS + 1, "sharp")
+    expect(zoneBounds(container).to).toBeCloseTo((IN_TUNE_CENTS / METER_RANGE_CENTS) * 45, 2)
+    expect(needleAngle(container)).toBeGreaterThan(zoneBounds(container).to)
+  })
+
+  it("keeps the needle in the zone for as long as the note stays in tune", () => {
+    for (let cents = -8; cents <= 8; cents++) {
+      const status = tuningStatusOf(cents, "in-tune")
+      const { container } = renderAt(cents, status)
+      const { from, to } = zoneBounds(container)
+      const angle = needleAngle(container)
+      expect(angle >= from - 1e-2 && angle <= to + 1e-2, `${cents} cents`).toBe(status === "in-tune")
       cleanup()
     }
   })

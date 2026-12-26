@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils"
-import { IN_TUNE_CENTS, METER_RANGE_CENTS } from "@/utils/note-utils"
+import { inTuneWindow, METER_RANGE_CENTS } from "@/utils/note-utils"
 
 // The dial, in SVG units. The needle turns on a pivot below the window.
 const WIDTH = 340
@@ -50,6 +50,7 @@ interface TuningIndicatorProps {
  */
 export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
   const isReading = tuningStatus !== null
+  const zone = inTuneWindow(tuningStatus)
   const clampedCents = Math.min(Math.max(cents, -METER_RANGE_CENTS), METER_RANGE_CENTS)
   const needleStyle = {
     transform: `rotate(${isReading ? angleOf(clampedCents) : 0}deg)`,
@@ -69,7 +70,7 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
           </defs>
           <path
             data-testid="in-tune-zone"
-            d={arc(-IN_TUNE_CENTS, IN_TUNE_CENTS, SCALE_RADIUS + 5)}
+            d={arc(-zone, zone, SCALE_RADIUS + 5)}
             fill="none"
             strokeWidth={10}
             className="stroke-panel-green"
