@@ -1,19 +1,35 @@
 <p align="center">
-  <img src="public/android-chrome-192x192.png" width="96" height="96" alt="TempoTuner logo: a needle meter over red and yellow stripes">
+  <img src="public/android-chrome-192x192.png" width="96" height="96" alt="TempoTuner logo: a cream letter T with red, orange and yellow stripes curving down either side">
 </p>
 
 <h1 align="center">TempoTuner</h1>
 
 <p align="center">
-  A chromatic tuner, metronome and tap tempo in the browser, styled as a retro audio plugin.<br>
-  <a href="https://tempotuner.fourpixels.workers.dev">tempotuner.fourpixels.workers.dev</a>
+  A free chromatic tuner, metronome and tap tempo that runs in the browser, styled as a retro audio plugin.<br>
+  <a href="https://tempotuner.fourpixels.workers.dev"><strong>Open the app</strong></a>: nothing to install, and no audio leaves your device.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/tuner.png" width="260" alt="Needle meter and LED readout showing A at 440.6 Hz, in tune">
-  <img src="docs/screenshots/tempo.png" width="260" alt="Tap tempo at 120 BPM with the metronome running on beat two">
-  <img src="docs/screenshots/calculator.png" width="260" alt="Delay and reverb times at 120 BPM">
+  <a href="https://tempotuner.fourpixels.workers.dev">
+    <img src="docs/screenshots/desktop.png" width="860" alt="The tuner on a desktop: a needle meter with its green lamp lit, beside a red LED readout showing A at 440.6 Hz, 2 cents sharp and in tune">
+  </a>
 </p>
+
+<p align="center">
+  <img src="docs/screenshots/tuner.png" width="270" alt="The tuner on a phone: the needle meter above the LED readout, showing A in tune">
+  <img src="docs/screenshots/tempo.png" width="270" alt="Tap tempo on a phone at 120 BPM, with the metronome running on beat two">
+  <img src="docs/screenshots/calculator.png" width="270" alt="The delay and reverb calculator on a phone, with note lengths at 120 BPM in milliseconds">
+</p>
+
+## Features
+
+- **Chromatic tuner:** real-time pitch detection (YIN) from the microphone, with an adjustable A4 reference, sharps or flats, and an optional octave
+- **Tap tempo:** tap the pad or any key to find a song's BPM
+- **Metronome:** 40 to 240 BPM in simple, compound and odd time signatures, with a row of step keys that shows where the accents fall
+- **Delay and reverb calculator:** note durations in milliseconds for the current tempo
+- Runs on mobile and desktop and can be installed to the home screen. Everything happens in the browser; no audio leaves the device
+
+On iPhone the metronome asks Safari for a media audio session so the silent switch does not mute it. That needs iOS 16.4 or later.
 
 ## Stack
 
@@ -48,16 +64,6 @@ The microphone needs a secure context, so open the dev server on `localhost` rat
 ## Deploy
 
 The site is a static-assets-only Cloudflare Worker (`wrangler.jsonc`), live at **https://tempotuner.fourpixels.workers.dev**. Workers Builds is connected to this repository: every merge to `main` runs `pnpm run verify` and then `npx wrangler deploy`. [DEPLOY.md](DEPLOY.md) has the settings, rollback and domain notes.
-
-## Features
-
-- **Chromatic tuner:** real-time pitch detection (YIN) from the microphone, with an adjustable A4 reference, sharps or flats, and an optional octave
-- **Tap tempo:** tap the pad or any key to find a song's BPM
-- **Metronome:** 40 to 240 BPM in simple, compound and odd time signatures, with a row of step keys that shows where the accents fall
-- **Delay and reverb calculator:** note durations in milliseconds for the current tempo
-- Runs on mobile and desktop and can be installed to the home screen. Everything happens in the browser; no audio leaves the device
-
-On iPhone the metronome asks Safari for a media audio session so the silent switch does not mute it. That needs iOS 16.4 or later.
 
 ## Browser support
 
