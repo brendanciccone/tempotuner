@@ -15,9 +15,10 @@ const googleFont = (name, cssVariable, weights) => ({
   fallbacks: ["sans-serif"],
 })
 
-// The oldest browsers the build supports: Safari 14.1 is the last one for macOS
-// Mojave, Chrome 95 for Android 5 and Firefox 78 for OS X 10.9 to 10.11. Below
-// these, flexbox gaps and other parts of the layout are missing.
+// The oldest browsers the build supports. They cover the last releases for macOS
+// Mojave (Safari 14.1), OS X 10.9 to 10.11 (Firefox 78) and Android 5 (Chrome
+// 95, well above the Chrome 87 here). Below these, flexbox gaps and other parts
+// of the layout are missing.
 const BROWSER_TARGETS = ["chrome87", "edge88", "firefox78", "safari14.1", "ios14.5"]
 
 export default defineConfig({

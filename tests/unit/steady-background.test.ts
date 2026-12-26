@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { BACKGROUND_AFTER_MS, BACKGROUND_MAX_LEVEL, SteadyBackground } from "@/utils/steady-background"
+import {
+  BACKGROUND_AFTER_MS,
+  BACKGROUND_MAX_LEVEL,
+  STARTED_BACKGROUND_AFTER_MS,
+  SteadyBackground,
+} from "@/utils/steady-background"
 
 const FRAME_MS = 35
 const HUM = 0.002
+const QUIET_ROOM = 0.0004
 const MAINS = 50
 
 /** Feed frames for `ms` and return the verdict on the last one. */
@@ -57,6 +63,43 @@ describe("SteadyBackground", () => {
     const clock = { now: 0 }
     expect(feed(background, clock, BACKGROUND_AFTER_MS * 1.5, () => HUM, () => 440)).toBe(true)
     expect(feed(background, clock, 1000, () => HUM, () => 494)).toBe(false)
+  })
+
+  // Regression: a soft note held on a flute, a bow or a pitch pipe went blank
+  // after eight seconds, though it was still sounding.
+  it("keeps showing a soft note that started in a quiet room, however steady", () => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, 3000, () => QUIET_ROOM, () => 0)
+    for (let t = 0; t < 45000; t += FRAME_MS) {
+      expect(background.absorbs(HUM, 440, (clock.now += FRAME_MS))).toBe(false)
+    }
+  })
+
+  it("learns a fridge that switches itself on, in the end", () => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, 3000, () => QUIET_ROOM, () => 0)
+    expect(feed(background, clock, STARTED_BACKGROUND_AFTER_MS * 1.1, () => HUM)).toBe(true)
+  })
+
+  it("learns hum in the usual time when the microphone fades in or was muted", () => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    feed(background, clock, 700, (t) => (HUM * (t + 1)) / 700)
+    expect(feed(background, clock, BACKGROUND_AFTER_MS * 1.2, () => HUM)).toBe(true)
+
+    feed(background, clock, 3000, () => 0, () => 0)
+    feed(background, clock, 140, (t) => (HUM * (t + 1)) / 140)
+    expect(feed(background, clock, BACKGROUND_AFTER_MS * 1.2, () => HUM)).toBe(true)
+  })
+
+  // Regression: multiples of the hum's pitch counted as hum.
+  it.each([2, 3, 4, 0.5])("lets through a note at %s times the pitch of the hum", (ratio) => {
+    const background = new SteadyBackground()
+    const clock = { now: 0 }
+    expect(feed(background, clock, BACKGROUND_AFTER_MS * 1.5, () => HUM, () => 440)).toBe(true)
+    expect(feed(background, clock, 1000, () => HUM, () => 440 * ratio)).toBe(false)
   })
 
   it("does not count time spent not listening", () => {
