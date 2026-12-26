@@ -70,6 +70,8 @@
     @slot;
   }
 }
+/* Two columns with the height to line them up. */
+@custom-variant roomy (@media (min-width: 48rem) and (min-height: 480.02px));
 /* An upright tablet, as on a music stand. */
 @custom-variant tablet (@media (min-width: 48rem) and (max-width: 63.99rem) and (orientation: portrait));
 

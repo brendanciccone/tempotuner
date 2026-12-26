@@ -1,8 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import Tuner from "@/components/tuner"
 import { useReferenceTone } from "@/hooks/use-reference-tone"
 import { useTuner, type TunerActions, type TunerState } from "@/hooks/use-tuner"
+import { pick } from "@/tests/helpers/pick"
+import { mockWakeLock } from "@/tests/helpers/wake-lock"
 
 vi.mock("@/hooks/use-tuner")
 vi.mock("@/hooks/use-reference-tone")
@@ -167,5 +169,77 @@ describe("reference tone keys", () => {
     expect(vi.mocked(TONE.stopTone).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(start).mock.invocationCallOrder[0],
     )
+  })
+})
+
+describe("tuner order", () => {
+  // What is read out and tabbed through has to follow what is on screen, and
+  // the message about a tone must not move the keys it says to press again.
+  it("puts the keys, their message, the instrument and the settings in that order", () => {
+    renderTuner({ instrument: "guitar", referenceFreq: 441 }, { toneError: "Couldn't play the tone." })
+    const parts = [
+      ...toneKeys(),
+      screen.getByRole("alert"),
+      screen.getByRole("combobox", { name: "Instrument" }),
+      screen.getByRole("switch", { name: "Use flats" }),
+      screen.getByRole("button", { name: /^Reset/ }),
+    ]
+    parts.slice(1).forEach((part, i) => {
+      expect(parts[i].compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+    expect(document.querySelector("[class*='order-']:not([class*='border-'])")).toBeNull()
+  })
+})
+
+describe("instrument menu", () => {
+  it("changes the instrument, and stops a tone from the old one", () => {
+    renderTuner()
+    pick("Instrument", "Bass")
+    expect(ACTIONS.setInstrument).toHaveBeenCalledExactlyOnceWith("bass")
+    expect(TONE.stopTone).toHaveBeenCalled()
+  })
+})
+
+describe("tuner screen lock", () => {
+  const FIVE_MINUTES = 5 * 60 * 1000
+  let screenLock: ReturnType<typeof mockWakeLock>
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    screenLock = mockWakeLock()
+  })
+  afterEach(() => {
+    screenLock.restore()
+    vi.useRealTimers()
+  })
+
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const show = async (view: ReturnType<typeof render>, state: Partial<TunerState>) => {
+    vi.mocked(useTuner).mockReturnValue([{ ...LISTENING, ...state }, ACTIONS])
+    await act(async () => view.rerender(<Tuner />))
+  }
+
+  it("lets the screen sleep after five minutes without a note", async () => {
+    const view = renderTuner()
+    await pass(FIVE_MINUTES - 1000)
+    expect(screenLock.held()).toBe(1)
+    await show(view, READING_A2)
+    await pass(FIVE_MINUTES * 2)
+    expect(screenLock.held()).toBe(1)
+    await show(view, {})
+    await pass(FIVE_MINUTES - 1000)
+    expect(screenLock.held()).toBe(1)
+    await pass(1000)
+    expect(screenLock.held()).toBe(0)
+  })
+
+  it("counts them from when it starts listening, however long the prompt was up", async () => {
+    const view = renderTuner({ needsUserGesture: true })
+    await pass(FIVE_MINUTES * 2)
+    expect(screenLock.request).not.toHaveBeenCalled()
+    await show(view, {})
+    expect(screenLock.held()).toBe(1)
+    await pass(FIVE_MINUTES - 1000)
+    expect(screenLock.held()).toBe(1)
   })
 })

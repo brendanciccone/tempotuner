@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Metronome } from "@/components/metronome"
 import { clickVoiceForAccent, SUBDIVISION_VOICE } from "@/utils/metronome-timing"
-import { setSetting } from "@/utils/settings"
+import { getSettings, setSetting } from "@/utils/settings"
+import { pick } from "@/tests/helpers/pick"
+import { mockWakeLock } from "@/tests/helpers/wake-lock"
 
 // ----------------------------------------------------------------
 // A Web Audio stand-in with a clock the test drives by hand. jsdom has no
@@ -456,19 +458,20 @@ describe("metronome scheduling", () => {
     expect(times.slice(0, 6)).toEqual([0.1, 0.35, 0.6, 0.85, 1.1, 2.1])
   })
 
-  it("plays out a split beat before a new meter's downbeat", () => {
+  it("starts a new meter on its downbeat, once the split beat has played out", () => {
     setSetting("clicksPerBeat", 2)
     renderMetronome(60)
     toggle()
     const context = onlyContext()
     for (let i = 0; i < 4; i++) advanceClock(context, 0.05)
-    act(() => setSetting("timeSignature", "3/4"))
+    pick("Time signature", "3/4")
     for (let i = 0; i < 80; i++) advanceClock(context, 0.05)
 
     const downbeats = context.oscillators
       .filter((osc) => osc.frequency.value === clickVoiceForAccent("primary").frequency)
       .map((osc) => Number(osc.start.mock.calls[0][0].toFixed(3)))
-    expect(downbeats).toEqual([0.1, 3.1])
+    expect(downbeats).toEqual([0.1, 1.1, 4.1])
+    expect(getSettings().timeSignature).toBe("3/4")
   })
 
   it("queues further ahead while the tab is hidden", () => {
@@ -484,6 +487,19 @@ describe("metronome scheduling", () => {
     // Every click due inside the next 1.5s is already committed.
     expect(context.oscillators.length).toBeGreaterThanOrEqual(3)
     hidden.mockRestore()
+  })
+})
+
+describe("metronome screen lock", () => {
+  it("keeps the screen on while it plays, and not after", async () => {
+    const screenLock = mockWakeLock()
+    renderMetronome()
+    expect(screenLock.request).not.toHaveBeenCalled()
+    await act(async () => toggle())
+    expect(screenLock.held()).toBe(1)
+    await act(async () => toggle())
+    expect(screenLock.held()).toBe(0)
+    screenLock.restore()
   })
 })
 
@@ -549,8 +565,9 @@ describe("clicks per beat", () => {
     setSetting("clicksPerBeat", 3)
     renderMetronome()
     expect(trigger()).toHaveTextContent("3 clicks per beat")
-    act(() => setSetting("clicksPerBeat", 1))
+    pick("Clicks per beat", "1 click per beat")
     expect(trigger()).toHaveTextContent("1 click per beat")
+    expect(getSettings().clicksPerBeat).toBe(1)
   })
 
   it.each([

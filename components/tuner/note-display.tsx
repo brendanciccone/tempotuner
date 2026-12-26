@@ -11,6 +11,7 @@ const STATUS_TEXT = {
 const SPOKEN_ACCIDENTAL: Record<string, string> = { "#": " sharp", b: " flat" }
 
 interface NoteDisplayProps {
+  className?: string
   /** A note such as "A", "C#" or "Eb4", or null when nothing is heard. */
   note: string | null
   frequency: number | null
@@ -23,6 +24,7 @@ interface NoteDisplayProps {
 }
 
 export function NoteDisplay({
+  className,
   note,
   frequency,
   cents,
@@ -46,7 +48,7 @@ export function NoteDisplay({
   )
 
   return (
-    <div className="lens flex items-center gap-4 px-5 py-4">
+    <div className={cn("lens flex items-center gap-4 px-5 py-4", className)}>
       <div className="flex items-end gap-1" aria-hidden="true">
         <SegmentDisplay value={letter} className="h-24" />
         <div className="flex h-24 flex-col justify-between">
@@ -74,8 +76,8 @@ export function NoteDisplay({
         )}
         {/* The level is as wide as the status line under it, and hangs above
             it, so the line stays where it is. */}
-        <div className={cn("relative", isLevelShown && "ml-auto w-max")}>
-          {isLevelShown && <MicLevel level={micLevel} className="absolute right-0 bottom-full left-0" />}
+        <div className={cn("relative", isLevelShown && "ml-auto w-max max-w-full")}>
+          {isLevelShown && <MicLevel level={micLevel} className="absolute right-0 bottom-full w-max min-w-full" />}
           <p role="status" className="text-[1.625rem] narrow:text-xl short:text-[1.375rem]">
             {tuningStatus === null ? idleText : STATUS_TEXT[tuningStatus]}
           </p>

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react"
 
+// Safari grants a page its first lock only during a gesture, and the tuner can
+// start listening without one. So any tap or key press asks again.
+const GESTURES = ["click", "touchend", "keydown"] as const
+
 /**
  * Keep the screen on while `isActive`. Browsers without the Screen Wake Lock
  * API (Safari before 16.4, Firefox before 126) dim it as they always did.
@@ -29,21 +33,31 @@ export const useWakeLock = (isActive: boolean): void => {
 
     void request()
     document.addEventListener("visibilitychange", request)
+    GESTURES.forEach((gesture) => document.addEventListener(gesture, request))
     return () => {
       isDone = true
       document.removeEventListener("visibilitychange", request)
+      GESTURES.forEach((gesture) => document.removeEventListener(gesture, request))
       lock?.release().catch(() => {})
     }
   }, [isActive])
 }
 
-/** Whether `isBusy` has been false for `ms`. */
+/** Whether `isBusy` has been false for `ms`, counted from when the page was last opened or returned to. */
 export const useIsIdle = (isBusy: boolean, ms: number): boolean => {
   const [isIdle, setIsIdle] = useState(false)
   useEffect(() => {
     if (isBusy) return
-    const timer = window.setTimeout(() => setIsIdle(true), ms)
+    let timer = 0
+    const restart = () => {
+      window.clearTimeout(timer)
+      setIsIdle(false)
+      timer = window.setTimeout(() => setIsIdle(true), ms)
+    }
+    restart()
+    document.addEventListener("visibilitychange", restart)
     return () => {
+      document.removeEventListener("visibilitychange", restart)
       window.clearTimeout(timer)
       setIsIdle(false)
     }

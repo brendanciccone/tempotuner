@@ -1,57 +1,38 @@
-import { act, cleanup, renderHook } from "@testing-library/react"
+import { act, cleanup, fireEvent, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useIsIdle, useWakeLock } from "@/hooks/use-wake-lock"
+import { mockWakeLock } from "@/tests/helpers/wake-lock"
 
-let locks: { released: boolean; release: () => Promise<void> }[] = []
-const request = vi.fn()
-let visibility: DocumentVisibilityState = "visible"
+let screenLock: ReturnType<typeof mockWakeLock>
 
-const setVisibility = async (next: DocumentVisibilityState) => {
-  visibility = next
-  // The browser drops every lock of a hidden page.
-  if (next === "hidden") locks.forEach((lock) => (lock.released = true))
-  await act(async () => {
-    document.dispatchEvent(new Event("visibilitychange"))
-  })
-}
+const setVisibility = (next: DocumentVisibilityState) => act(async () => screenLock.setVisibility(next))
 
 beforeEach(() => {
-  locks = []
-  visibility = "visible"
-  request.mockReset().mockImplementation(async () => {
-    const lock = {
-      released: false,
-      release: async () => {
-        lock.released = true
-      },
-    }
-    locks.push(lock)
-    return lock
-  })
-  Object.defineProperty(navigator, "wakeLock", { value: { request }, configurable: true })
-  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
+  screenLock = mockWakeLock()
 })
 
 afterEach(() => {
   cleanup()
-  vi.restoreAllMocks()
+  screenLock.restore()
   vi.useRealTimers()
-  delete (navigator as { wakeLock?: unknown }).wakeLock
 })
-
-const held = () => locks.filter((lock) => !lock.released).length
 
 describe("useWakeLock", () => {
   it("holds the screen on only while active", async () => {
-    const { rerender, unmount } = renderHook(({ on }) => useWakeLock(on), { initialProps: { on: false } })
-    expect(request).not.toHaveBeenCalled()
+    const { rerender } = renderHook(({ on }) => useWakeLock(on), { initialProps: { on: false } })
+    expect(screenLock.request).not.toHaveBeenCalled()
 
     await act(async () => rerender({ on: true }))
-    expect(held()).toBe(1)
+    expect(screenLock.held()).toBe(1)
 
     await act(async () => rerender({ on: false }))
-    expect(held()).toBe(0)
-    unmount()
+    expect(screenLock.held()).toBe(0)
+
+    // Nothing is left behind to ask for a lock nobody would release.
+    await setVisibility("hidden")
+    await setVisibility("visible")
+    await act(async () => fireEvent.click(document.body))
+    expect(screenLock.held()).toBe(0)
   })
 
   it("asks again when the page comes back", async () => {
@@ -59,30 +40,40 @@ describe("useWakeLock", () => {
       renderHook(() => useWakeLock(true))
     })
     await setVisibility("hidden")
-    expect(held()).toBe(0)
+    expect(screenLock.held()).toBe(0)
     await setVisibility("visible")
-    expect(held()).toBe(1)
+    expect(screenLock.held()).toBe(1)
   })
 
-  it("lets go of a lock granted after it stopped being needed", async () => {
-    let grant = () => {}
-    const granting = request.getMockImplementation()
-    request.mockImplementation(async () => {
-      await new Promise<void>((resolve) => (grant = resolve))
-      return granting?.()
-    })
-    const { unmount } = renderHook(() => useWakeLock(true))
-    unmount()
-    await act(async () => grant())
-    expect(locks).toHaveLength(1)
-    expect(held()).toBe(0)
-  })
-
-  it("carries on when the lock is refused or the browser has none", async () => {
-    request.mockRejectedValue(new DOMException("battery saver", "NotAllowedError"))
+  // Regression: Safari refuses a page's first request unless a gesture is
+  // under way, and the tuner starts listening without one.
+  it.each(["click", "touchEnd", "keyDown"] as const)("asks again on a %s after a refusal", async (gesture) => {
+    screenLock.request.mockRejectedValueOnce(new DOMException("no gesture", "NotAllowedError"))
     await act(async () => {
       renderHook(() => useWakeLock(true))
     })
+    expect(screenLock.held()).toBe(0)
+
+    await act(async () => fireEvent[gesture](document.body))
+    expect(screenLock.held()).toBe(1)
+    await act(async () => fireEvent[gesture](document.body))
+    expect(screenLock.request).toHaveBeenCalledTimes(2)
+  })
+
+  it("lets go of a lock granted after it stopped being needed", async () => {
+    let allow = () => {}
+    screenLock.request.mockImplementation(async () => {
+      await new Promise<void>((resolve) => (allow = resolve))
+      return screenLock.grant()
+    })
+    const { unmount } = renderHook(() => useWakeLock(true))
+    unmount()
+    await act(async () => allow())
+    expect(screenLock.locks).toHaveLength(1)
+    expect(screenLock.held()).toBe(0)
+  })
+
+  it("does nothing in a browser without the API", () => {
     delete (navigator as { wakeLock?: unknown }).wakeLock
     expect(() => renderHook(() => useWakeLock(true))).not.toThrow()
   })
@@ -100,5 +91,16 @@ describe("useIsIdle", () => {
     expect(result.current).toBe(false)
     rerender({ busy: false })
     expect(result.current).toBe(false)
+  })
+
+  it("starts counting again when the page comes back", async () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useIsIdle(false, 1000))
+    await setVisibility("hidden")
+    act(() => vi.advanceTimersByTime(5000))
+    await setVisibility("visible")
+    expect(result.current).toBe(false)
+    act(() => vi.advanceTimersByTime(1000))
+    expect(result.current).toBe(true)
   })
 })

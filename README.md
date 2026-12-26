@@ -29,7 +29,7 @@
 - **Metronome:** 40 to 240 BPM in simple, compound and odd time signatures, with one to four clicks per beat.
 - **Delay and reverb calculator:** note lengths in milliseconds for the current tempo.
 
-Your settings are remembered on your device, and the screen stays on while you tune or play.
+Your settings are remembered on your device, and in browsers that allow it the screen stays on while you tune or play.
 
 ## Browser support
 
