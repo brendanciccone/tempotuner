@@ -26,7 +26,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 - `src/pages/`: `index.astro` (the app island), `404.astro` (noindex), `privacy.astro` (the privacy policy: noindex, linked from the footer) and `sitemap.xml.ts`, which renders `lib/sitemap.ts`.
 - `src/layouts/page-layout.astro`: the `<head>` (title, description, OpenGraph tags, fonts, icons).
-- `src/styles/globals.css`: the Studio Rack theme, a retro audio plugin window. It holds the design tokens, the moulded parts (`unit`, `band`, `plate`, `lens`, `lamp`, `key`, `pad`, `step`, `knob`) and the Windows High Contrast mapping.
+- `src/styles/globals.css`: the Studio Rack theme, a retro audio plugin window. It holds the design tokens, the moulded parts (`unit`, `band`, `plate`, `lens`, `bezel`, `dial`, `lamp`, `key`, `pad`, `step`, `knob`) and the Windows High Contrast mapping.
 - `components/`: `app.tsx` (the island), `unit.tsx` (the case every page sits in), the tuner, tap tempo and metronome, and `ui/` (shadcn-style Radix primitives, configured in `components.json`, plus the knob and the LED segment display).
 - `hooks/use-tuner.ts` and `utils/`: microphone capture, YIN pitch detection, FFT, note math and metronome timing.
 - `tests/unit/`, `tests/integration/` (the sitemap endpoint) and `tests/security/` (dependency floors). Imports use the `@/` alias for the repo root.
@@ -50,6 +50,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - The build downloads Barlow Semi Condensed and Michroma from Google Fonts and self-hosts them under `/_astro/fonts/`, so a build needs network access to `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
 - The production URL is written in two places: `site` in `astro.config.mjs` (OpenGraph tags, the canonical link and the sitemap) and the `Sitemap:` line in `public/robots.txt`. Change both together.
 - `BROWSER_TARGETS` in `astro.config.mjs` sets the oldest supported browsers for the JavaScript and the CSS, and `tests/integration/browser-support.test.ts` checks the built stylesheet. Tailwind's own optimizer stays off because its targets are fixed and newer.
+- The build flattens Tailwind's cascade layers with `@csstools/postcss-cascade-layers`, because browsers from before spring 2022 skip layered rules whole. For the same reason, don't use Tailwind's `translate-*`, `rotate-*`, `scale-*` or `aspect-*` classes: use `transform` and an explicit width and height.
 - Without a user gesture, `AudioContext.resume()` stays pending instead of rejecting. Use `resumeAudioContext()` from `utils/audio-context.ts`, never a bare `await context.resume()`.
 - `.astro` files are not linted: eslint-plugin-astro releases that understand Astro 7 need ESLint 10. `astro check` still type-checks them.
 - Astro 7.4 needs Node 22.23.4 or later. `.node-version` is `24`.

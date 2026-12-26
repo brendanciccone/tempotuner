@@ -1,5 +1,6 @@
 import { defineConfig, fontProviders } from "astro/config"
 import react from "@astrojs/react"
+import cascadeLayers from "@csstools/postcss-cascade-layers"
 import tailwindcss from "@tailwindcss/vite"
 
 // Michroma sets the badge and Barlow Semi Condensed everything else. The files
@@ -16,11 +17,10 @@ const googleFont = (name, cssVariable, weights) => ({
   fallbacks: ["sans-serif"],
 })
 
-// The oldest browsers the build supports. Tailwind 4 puts every rule in a
-// cascade layer, which browsers before these ignore, so going lower would ship
-// an unstyled page. This still covers Safari on iOS 15 and macOS Catalina, and
-// Chrome 109 on Windows 7 and 8.
-const BROWSER_TARGETS = ["chrome99", "edge99", "firefox97", "safari15.4", "ios15.4"]
+// The oldest browsers the build supports: Safari 14.1 is the last one for macOS
+// Mojave, Chrome 95 for Android 5 and Firefox 78 for OS X 10.9 to 10.11. Below
+// these, flexbox gaps and other parts of the layout are missing.
+const BROWSER_TARGETS = ["chrome87", "edge88", "firefox78", "safari14.1", "ios14.5"]
 
 export default defineConfig({
   // The canonical URL: the layout's OpenGraph tags and the sitemap both read
@@ -32,6 +32,10 @@ export default defineConfig({
     // 16.4 and Chrome 111. It dropped the 100vh fallback and kept media queries
     // Safari 15 cannot read. Vite still minifies the CSS, for the targets here.
     plugins: [tailwindcss({ optimize: false })],
+    // Tailwind 4 puts every rule in a cascade layer. Browsers from before
+    // spring 2022 skip those whole, which left an unstyled page, so the build
+    // flattens the layers into plain rules that win in the same order.
+    css: { postcss: { plugins: [cascadeLayers()] } },
     build: { target: BROWSER_TARGETS, cssTarget: BROWSER_TARGETS },
   },
   fonts: [

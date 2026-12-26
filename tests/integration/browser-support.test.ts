@@ -33,6 +33,7 @@ describe("built stylesheet", () => {
       configFile: false,
       logLevel: "silent",
       plugins: astroConfig.vite?.plugins,
+      css: astroConfig.vite?.css,
       build: {
         ...astroConfig.vite?.build,
         write: false,
@@ -54,7 +55,35 @@ describe("built stylesheet", () => {
     expect(css).toMatch(/min-height:100vh;[^}]*min-height:100svh/)
   })
 
-  it("writes media queries Safari 15 can read", () => {
+  it("flattens cascade layers, which older browsers skip whole", () => {
+    expect(css).not.toContain("@layer")
+  })
+
+  it("keeps the layer order once flattened, so a utility still beats a component", () => {
+    // `.lens` sets a colour and comes later in the file than the utilities.
+    const strengthOf = (selector: string): number => {
+      const [rule] = new RegExp(`\\${selector}((?::not\\(#\\\\#\\))*)\\{`).exec(css) ?? []
+      if (!rule) throw new Error(`${selector} is not in the built stylesheet`)
+      return rule.split(":not(").length
+    }
+    expect(strengthOf(".text-xl")).toBeGreaterThan(strengthOf(".lens"))
+  })
+
+  it("moves and sizes things only in ways the oldest browsers understand", () => {
+    // Chrome gained the translate, rotate and scale properties in 104, and
+    // Safari gained aspect-ratio in 15. Use transform, and a width and height.
+    expect(css).not.toMatch(/[{;](?:translate|rotate|scale|aspect-ratio):/)
+  })
+
+  it("gives every conic gradient a fallback for Firefox before 83", () => {
+    const rules = css.match(/[^{}]+\{[^{}]*conic-gradient[^{}]*\}/g) ?? []
+    expect(rules.length).toBeGreaterThan(0)
+    for (const rule of rules) {
+      expect(rule).toMatch(/background(?:-image)?:(?:(?!conic)[^;])+;background(?:-image)?:[^;]*conic-gradient/)
+    }
+  })
+
+  it("writes media queries Safari 14 can read", () => {
     expect(css).toMatch(/@media \(min-width:/)
     expect(css).not.toMatch(/@media[^{]*[<>]=?/)
   })

@@ -63,9 +63,11 @@ On iPhone the metronome asks Safari for a media audio session so the silent swit
 
 | Browser | Oldest version |
 |---|---|
-| Safari, on macOS and iOS | 15.4 |
-| Chrome and Edge | 99 |
-| Firefox | 97 |
+| Safari on macOS | 14.1 |
+| Safari on iOS | 14.5 |
+| Chrome | 87 |
+| Edge | 88 |
+| Firefox | 78 |
 
 Other browsers built on the same engines work from the matching version. The list is `BROWSER_TARGETS` in `astro.config.mjs`. Windows High Contrast and reduced motion are supported. In-app browsers (Instagram, TikTok and similar) often block the microphone, so open the site in a full browser to use the tuner.
 
