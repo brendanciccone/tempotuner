@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { fftInPlace, isPowerOfTwo, nextPowerOfTwo } from "@/utils/fft"
 import {
+  INPUT_LEVELS,
+  inputLevel,
   analysisFrameSize,
   detectPitchYIN,
   differenceFunction,
@@ -318,5 +320,16 @@ describe("detectPitchYIN at high device rates", () => {
     // An 8192-sample frame at 192kHz cannot contain an E1 period search; the
     // best lag is the edge of the window, which is not a period.
     expect(detectPitchYIN(tone(41.2, { sampleRate: 192000, length: 8192 }), 192000)).toBe(0)
+  })
+})
+
+describe("inputLevel", () => {
+  it("is dark in silence, shows a quiet room at most faintly, and fills up for a string close by", () => {
+    expect(inputLevel(0)).toBe(0)
+    expect(inputLevel(0.0003)).toBe(0) // -70 dBFS
+    expect(inputLevel(0.003)).toBeGreaterThanOrEqual(1) // -50, a guitar across the room
+    expect(inputLevel(0.003)).toBeLessThan(INPUT_LEVELS)
+    expect(inputLevel(0.1)).toBe(INPUT_LEVELS)
+    expect(inputLevel(1)).toBe(INPUT_LEVELS)
   })
 })

@@ -47,6 +47,20 @@ export const getRMS = (buffer: Float32Array<ArrayBuffer>): number => {
   return Math.sqrt(sum / buffer.length)
 }
 
+/** Steps on the input level display. */
+export const INPUT_LEVELS = 5
+
+// A very quiet room sits near the bottom, a string by the microphone near the top.
+const QUIETEST_DB = -65
+const LOUDEST_DB = -25
+
+/** How many steps of the input level display an RMS level lights, 0 to INPUT_LEVELS. */
+export const inputLevel = (rms: number): number => {
+  if (rms <= 0) return 0
+  const share = (20 * Math.log10(rms) - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB)
+  return Math.min(INPUT_LEVELS, Math.max(0, Math.ceil(share * INPUT_LEVELS)))
+}
+
 /**
  * Improved YIN pitch detection algorithm
  * Reference: "YIN, a fundamental frequency estimator for speech and music" by de Cheveigné & Kawahara

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, type KeyboardEvent as ReactKe
 import { Metronome } from "@/components/metronome"
 import { Section } from "@/components/ui/section"
 import { SegmentDisplay } from "@/components/ui/segment-display"
+import { useSetting } from "@/hooks/use-setting"
 
 // Anything that owns its own Enter/Space activation. Module scope: it is frozen
 // config, and inside the component it would be rebuilt every render and read by
@@ -37,7 +38,11 @@ const MAX_TAPS = 8
 
 export default function TapTempo() {
   const [taps, setTaps] = useState<number[]>([])
-  const [bpm, setBpm] = useState<number | null>(null)
+  const [tempo, setTempo] = useSetting("tempo")
+  // A lone tap after a pause: the reading shown belongs to the last run. The
+  // metronome keeps its tempo until the next tap gives a new one.
+  const [isCounting, setIsCounting] = useState(false)
+  const bpm = isCounting ? null : tempo
   const [isAnimating, setIsAnimating] = useState(false)
   const [isMetronomePlaying, setIsMetronomePlaying] = useState(false)
   const [currentBeat, setCurrentBeat] = useState(0)
@@ -82,17 +87,18 @@ export default function TapTempo() {
     const run = newTaps.slice(runStart)
 
     if (run.length >= 2) {
-      setBpm(calculateBPM(run))
+      const tapped = calculateBPM(run)
+      setIsCounting(tapped === null)
+      if (tapped !== null) setTempo(tapped)
     } else if (newTaps.length > 1) {
-      // A lone tap after a pause: the old reading is stale.
-      setBpm(null)
+      setIsCounting(true)
       return
     }
 
     // Trigger animation
     setIsAnimating(true)
     setTimeout(() => setIsAnimating(false), 100)
-  }, [taps, calculateBPM])
+  }, [taps, calculateBPM, setTempo])
 
   // Tapping tempo with any key, from anywhere on the page, is the intended
   // behaviour — but Enter and Space are special: the browser turns them into a
@@ -255,9 +261,12 @@ export default function TapTempo() {
       </Section>
 
       <Metronome
-        bpm={bpm ?? DEFAULT_BPM}
+        bpm={tempo ?? DEFAULT_BPM}
         // Any BPM is accepted here; the metronome clamps what it plays.
-        onBpmChange={setBpm}
+        onBpmChange={(next) => {
+          setIsCounting(false)
+          setTempo(next)
+        }}
         onStateChange={handleMetronomeStateChange}
       />
     </div>

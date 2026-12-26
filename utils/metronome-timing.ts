@@ -43,6 +43,9 @@ const CLICK_VOICES: Record<BeatAccent, ClickVoice> = {
   regular: { type: "sine", frequency: 440, gain: 0.25 }, // A4
 }
 
+/** The clicks between beats: a short high tick, quiet enough not to pass for a beat. */
+export const SUBDIVISION_VOICE: ClickVoice = { type: "sine", frequency: 1318.5, gain: 0.12 } // E6
+
 export const clickVoiceForAccent = (accent: BeatAccent): ClickVoice => CLICK_VOICES[accent]
 
 /**
@@ -70,19 +73,19 @@ export const beatPaintDelayMs = (scheduledTime: number, currentTime: number): nu
 const LATE_CLICK_TOLERANCE_S = 0.05
 
 /**
- * How many beats to drop so the next click lands back on the beat grid.
+ * How many clicks to drop so the next one lands back on the grid.
  *
  * A phone that locks, or a throttled background tab, can stop the scheduler's
  * timer while the audio clock keeps running. Scheduling the backlog on return
  * would start every missed click at once, as one loud burst. All times are in
  * seconds, on the AudioContext clock.
  */
-export const missedBeats = (nextNoteTime: number, currentTime: number, secondsPerBeat: number): number => {
-  if (!Number.isFinite(secondsPerBeat) || secondsPerBeat <= 0) {
-    throw new RangeError(`secondsPerBeat must be a positive finite number, got ${secondsPerBeat}`)
+export const missedClicks = (nextNoteTime: number, currentTime: number, secondsPerClick: number): number => {
+  if (!Number.isFinite(secondsPerClick) || secondsPerClick <= 0) {
+    throw new RangeError(`secondsPerClick must be a positive finite number, got ${secondsPerClick}`)
   }
   const tooLateBy = currentTime - LATE_CLICK_TOLERANCE_S - nextNoteTime
-  return tooLateBy > 0 ? Math.ceil(tooLateBy / secondsPerBeat) : 0
+  return tooLateBy > 0 ? Math.ceil(tooLateBy / secondsPerClick) : 0
 }
 
 /** The metronome's playable range. Tap tempo can read outside it. */
@@ -100,6 +103,42 @@ export const clampMetronomeBpm = (bpm: number): number => {
     throw new RangeError(`bpm must be finite, got ${bpm}`)
   }
   return Math.min(Math.max(MIN_METRONOME_BPM, bpm), MAX_METRONOME_BPM)
+}
+
+/** The meters on offer, in the groups the menu shows them in. */
+export const TIME_SIGNATURE_GROUPS = [
+  { label: "Common", signatures: ["2/4", "3/4", "4/4"] },
+  { label: "Compound", signatures: ["6/8", "9/8", "12/8"] },
+  { label: "Other", signatures: ["5/4", "7/8"] },
+] as const
+
+export type TimeSignature = (typeof TIME_SIGNATURE_GROUPS)[number]["signatures"][number]
+export const TIME_SIGNATURES: readonly TimeSignature[] = TIME_SIGNATURE_GROUPS.flatMap(
+  ({ signatures }): readonly TimeSignature[] => signatures,
+)
+
+/** One click on each beat, or each beat split in 2, 3 or 4. */
+export const CLICKS_PER_BEAT = [1, 2, 3, 4] as const
+export type ClicksPerBeat = (typeof CLICKS_PER_BEAT)[number]
+
+/** Where the scheduler stands: the next click to play. */
+export interface ClickPosition {
+  /** The beat of the measure the click belongs to, zero-based. -1 leads in to the downbeat. */
+  beat: number
+  /** Which click of that beat it is. 0 is the beat itself. */
+  click: number
+}
+
+/** The position `steps` clicks later. */
+export const advanceClicks = (
+  { beat, click }: ClickPosition,
+  steps: number,
+  clicksPerBeat: ClicksPerBeat,
+  beatsPerMeasure: number,
+): ClickPosition => {
+  const next = beat * clicksPerBeat + click + steps
+  const nextBeat = Math.floor(next / clicksPerBeat)
+  return { beat: nextBeat % beatsPerMeasure, click: next - nextBeat * clicksPerBeat }
 }
 
 export interface TimeSignatureInfo {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  advanceClicks,
   type BeatAccent,
   accentForBeat,
   beatPaintDelayMs,
@@ -7,7 +8,7 @@ import {
   clickVoiceForAccent,
   MAX_METRONOME_BPM,
   MIN_METRONOME_BPM,
-  missedBeats,
+  missedClicks,
   parseTimeSignature,
 } from "@/utils/metronome-timing"
 
@@ -16,21 +17,21 @@ import {
 // AudioContext clock, where a NaN propagates silently into a timer.
 // ----------------------------------------------------------------
 
-describe("missedBeats", () => {
+describe("missedClicks", () => {
   it("rejects a beat length that would never catch up", () => {
-    expect(() => missedBeats(0, 1, 0)).toThrow(RangeError)
-    expect(() => missedBeats(0, 1, Number.NaN)).toThrow(RangeError)
+    expect(() => missedClicks(0, 1, 0)).toThrow(RangeError)
+    expect(() => missedClicks(0, 1, Number.NaN)).toThrow(RangeError)
   })
 
   it("keeps a click that is due, upcoming or only slightly late", () => {
-    expect(missedBeats(10, 9.9, 0.5)).toBe(0)
-    expect(missedBeats(10, 10, 0.5)).toBe(0)
-    expect(missedBeats(10, 10.04, 0.5)).toBe(0)
+    expect(missedClicks(10, 9.9, 0.5)).toBe(0)
+    expect(missedClicks(10, 10, 0.5)).toBe(0)
+    expect(missedClicks(10, 10.04, 0.5)).toBe(0)
   })
 
   it("drops exactly enough beats to land back on the grid", () => {
     // 10.0 to 12.5 have passed; 13.0 is the next beat still to come.
-    expect(missedBeats(10, 12.6, 0.5)).toBe(6)
+    expect(missedClicks(10, 12.6, 0.5)).toBe(6)
   })
 })
 
@@ -173,5 +174,28 @@ describe("parseTimeSignature", () => {
     // 7/8 is an odd meter, not threes; 3/8 is a single group of three.
     expect(parseTimeSignature("7/8").isCompoundMeter).toBe(false)
     expect(parseTimeSignature("3/8").isCompoundMeter).toBe(false)
+  })
+})
+
+describe("advanceClicks", () => {
+  it("walks the clicks of each beat and wraps at the end of the measure", () => {
+    let position = { beat: 2, click: 1 }
+    const walk = Array.from({ length: 4 }, () => (position = advanceClicks(position, 1, 3, 4)))
+    expect(walk).toEqual([
+      { beat: 2, click: 2 },
+      { beat: 3, click: 0 },
+      { beat: 3, click: 1 },
+      { beat: 3, click: 2 },
+    ])
+    expect(advanceClicks(position, 1, 3, 4)).toEqual({ beat: 0, click: 0 })
+  })
+
+  it("skips several beats at once", () => {
+    expect(advanceClicks({ beat: 1, click: 1 }, 9, 2, 4)).toEqual({ beat: 2, click: 0 })
+  })
+
+  it("leads in to the downbeat from beat -1", () => {
+    expect(advanceClicks({ beat: -1, click: 2 }, 1, 4, 3)).toEqual({ beat: -1, click: 3 })
+    expect(advanceClicks({ beat: -1, click: 3 }, 1, 4, 3)).toEqual({ beat: 0, click: 0 })
   })
 })

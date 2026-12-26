@@ -369,6 +369,23 @@
     animation: lamp-blink 1s steps(1) infinite;
   }
 
+  .lamp-arrow {
+    fill: var(--led-core);
+    stroke: #1a1714;
+    stroke-width: 4;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    filter: drop-shadow(0 0 3px rgba(255, 92, 61, 0.8)) drop-shadow(0 0 8px rgba(255, 72, 40, 0.7));
+  }
+
+  .lamp-tick {
+    fill: none;
+    stroke: #0d2b14;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
   /* --- Moulded controls --------------------------------------------------- */
 
   /* A cap with a dished top on a visible skirt. Pressing it eats the skirt.
@@ -702,8 +719,17 @@
   }
 
   .segments-lit,
-  .sign-lit {
+  .sign-lit,
+  .lamp-arrow {
     filter: none;
+  }
+
+  .lamp-arrow {
+    stroke: none;
+  }
+
+  .lamp-tick {
+    stroke: HighlightText;
   }
 
   .screw,

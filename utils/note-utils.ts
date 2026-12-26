@@ -18,6 +18,11 @@ export const IN_TUNE_CENTS = 5
 /** Cents at the far edges of the meter, so the scale labels stay honest. */
 export const METER_RANGE_CENTS = 50
 
+export type TuningStatus = "flat" | "sharp" | "in-tune"
+
+export const tuningStatusOf = (cents: number): TuningStatus =>
+  cents < -IN_TUNE_CENTS ? "flat" : cents > IN_TUNE_CENTS ? "sharp" : "in-tune"
+
 export interface NoteInfo {
   note: string
   noteName: string
@@ -25,7 +30,7 @@ export interface NoteInfo {
   frequency: number // The detected/input frequency
   exactFrequency: number // The nominal frequency of the note (e.g., 440Hz for A4)
   cents: number
-  tuningStatus: "flat" | "sharp" | "in-tune"
+  tuningStatus: TuningStatus
 }
 
 // Find the closest note to a given frequency
@@ -68,11 +73,6 @@ export const findClosestNote = (frequency: number, referenceFreq: number, useFla
   // Calculate cents (how far from the closest note)
   const cents = Math.round(1200 * Math.log2(frequency / exactFrequency))
 
-  // Determine if the note is flat, sharp, or in tune
-  let tuningStatus: "flat" | "sharp" | "in-tune" = "in-tune"
-  if (cents < -IN_TUNE_CENTS) tuningStatus = "flat"
-  else if (cents > IN_TUNE_CENTS) tuningStatus = "sharp"
-
   return {
     note: `${noteName}${octave}`,
     noteName,
@@ -80,7 +80,7 @@ export const findClosestNote = (frequency: number, referenceFreq: number, useFla
     frequency,
     exactFrequency,
     cents,
-    tuningStatus,
+    tuningStatus: tuningStatusOf(cents),
   }
 }
 

@@ -58,7 +58,7 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
 
   return (
     // Beside the settings, the meter grows until both columns end level.
-    <div className="bezel flex flex-col p-2.5 md:max-h-74 md:flex-1 tablet:max-h-none short:max-h-none short:flex-none" aria-hidden="true">
+    <div className="bezel flex flex-col p-2.5 md:max-h-74 md:flex-1 tablet:max-h-none short:max-h-[calc(100vh-8.625rem)] short:flex-1" aria-hidden="true">
       <div className="dial flex flex-1 flex-col justify-end text-dial-print" data-lit={isReading}>
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full shrink-0 short:max-h-[calc(100vh-12rem)]">
           <defs>

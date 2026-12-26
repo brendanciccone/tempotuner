@@ -1,3 +1,4 @@
+import { MicLevel } from "@/components/tuner/mic-level"
 import { SegmentDisplay } from "@/components/ui/segment-display"
 import { cn } from "@/lib/utils"
 
@@ -17,9 +18,19 @@ interface NoteDisplayProps {
   tuningStatus: "flat" | "sharp" | "in-tune" | null
   /** The status line while there is no note to read. */
   idleText?: string
+  /** How loud the microphone is, or null while it is not listening. */
+  micLevel?: number | null
 }
 
-export function NoteDisplay({ note, frequency, cents, tuningStatus, idleText = "Play a note" }: NoteDisplayProps) {
+export function NoteDisplay({
+  note,
+  frequency,
+  cents,
+  tuningStatus,
+  idleText = "Play a note",
+  micLevel = null,
+}: NoteDisplayProps) {
+  const isLevelShown = frequency === null && micLevel !== null
   const [, letter = "-", accidental = "", octave = ""] = /^([A-G])([#b]?)(\d*)$/.exec(note ?? "") ?? []
   const signClass = (sign: string) =>
     cn("h-7 w-7 overflow-visible fill-none stroke-[3.5]", accidental === sign ? "sign-lit stroke-led" : "stroke-led-off")
@@ -61,9 +72,14 @@ export function NoteDisplay({ note, frequency, cents, tuningStatus, idleText = "
             </p>
           </>
         )}
-        <p role="status" className="text-[1.625rem] narrow:text-xl short:text-[1.375rem]">
-          {tuningStatus === null ? idleText : STATUS_TEXT[tuningStatus]}
-        </p>
+        {/* The level is as wide as the status line under it, and hangs above
+            it, so the line stays where it is. */}
+        <div className={cn("relative", isLevelShown && "ml-auto w-max")}>
+          {isLevelShown && <MicLevel level={micLevel} className="absolute right-0 bottom-full left-0" />}
+          <p role="status" className="text-[1.625rem] narrow:text-xl short:text-[1.375rem]">
+            {tuningStatus === null ? idleText : STATUS_TEXT[tuningStatus]}
+          </p>
+        </div>
       </div>
     </div>
   )

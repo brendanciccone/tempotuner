@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react"
 import { BeatIndicator } from "@/components/beat-indicator"
+import { BeatNotes } from "@/components/ui/beat-notes"
 import { Button } from "@/components/ui/button"
 import { Fault } from "@/components/ui/fault"
 import { Knob } from "@/components/ui/knob"
@@ -15,16 +16,27 @@ import {
 } from "@/components/ui/select"
 import { Sign } from "@/components/ui/sign"
 import { cn } from "@/lib/utils"
+import { useSetting } from "@/hooks/use-setting"
+import { useWakeLock } from "@/hooks/use-wake-lock"
 import { resumeAudioContext } from "@/utils/audio-context"
+import { setAudioSessionType } from "@/utils/audio-session"
 import {
   accentForBeat,
+  advanceClicks,
   beatPaintDelayMs,
   clampMetronomeBpm,
+  CLICKS_PER_BEAT,
   clickVoiceForAccent,
   MAX_METRONOME_BPM,
   MIN_METRONOME_BPM,
-  missedBeats,
+  missedClicks,
   parseTimeSignature,
+  SUBDIVISION_VOICE,
+  TIME_SIGNATURE_GROUPS,
+  type ClickPosition,
+  type ClicksPerBeat,
+  type ClickVoice,
+  type TimeSignature,
 } from "@/utils/metronome-timing"
 
 interface MetronomeProps {
@@ -57,6 +69,10 @@ const SCHEDULE_AHEAD_S = 0.1
 const HIDDEN_SCHEDULE_AHEAD_S = 1.5
 const SCHEDULER_INTERVAL_MS = 15
 
+/** How long a click sounds, in seconds. At 240 BPM in fours they are 62ms apart. */
+const BEAT_CLICK_S = 0.1
+const SUBDIVISION_CLICK_S = 0.04
+
 const AUDIO_UNAVAILABLE_MESSAGE = "Audio output is not available in this browser."
 const AUDIO_START_FAILED_MESSAGE = "Couldn't start audio. Tap the metronome again to retry."
 
@@ -70,43 +86,15 @@ const AUDIO_START_FAILED_MESSAGE = "Couldn't start audio. Tap the metronome agai
 const isAlreadyInTargetState = (err: unknown): boolean =>
   err instanceof DOMException && err.name === "InvalidStateError"
 
-// Audio Session API (Safari 16.4+), not yet in TypeScript's DOM typings.
-// https://developer.mozilla.org/docs/Web/API/AudioSession
-type AudioSessionType = "auto" | "playback" | "transient" | "transient-solo" | "ambient" | "play-and-record"
-declare global {
-  interface Navigator {
-    audioSession?: { type: AudioSessionType }
-  }
-}
-
-/**
- * Safari maps Web Audio to the system's "ambient" category, which the iPhone's
- * ring/silent switch mutes — so with the phone on silent the metronome ran
- * with no sound at all. Declaring "playback" while it runs is how a page tells
- * WebKit this is media rather than an incidental sound effect. Like any media
- * app, that pauses other audio on the device while the click is running; the
- * session goes back to "auto" on stop. Other browsers lack the API and are
- * unaffected.
- */
-const setAudioSessionType = (type: AudioSessionType): void => {
-  if (typeof navigator === "undefined" || !navigator.audioSession) return
-  navigator.audioSession.type = type
-}
-
-const TIME_SIGNATURE_GROUPS = [
-  { label: "Common", signatures: ["2/4", "3/4", "4/4"] },
-  { label: "Compound", signatures: ["6/8", "9/8", "12/8"] },
-  { label: "Other", signatures: ["5/4", "7/8"] },
-] as const
+const clicksPerBeatName = (clicks: ClicksPerBeat) => (clicks === 1 ? "1 click per beat" : `${clicks} clicks per beat`)
 
 const TEMPO_MARKS = [40, 80, 120, 160, 200, 240] as const
-
-const DEFAULT_TIME_SIGNATURE = "4/4"
 
 export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: MetronomeProps) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentBeat, setCurrentBeat] = useState(NO_BEAT)
-  const [timeSignature, setTimeSignature] = useState(DEFAULT_TIME_SIGNATURE)
+  const [timeSignature, setTimeSignature] = useSetting("timeSignature")
+  const [clicksPerBeat, setClicksPerBeat] = useSetting("clicksPerBeat")
   const [isNotesExpanded, setIsNotesExpanded] = useState(false)
   const [audioError, setAudioError] = useState<string | null>(null)
 
@@ -114,6 +102,9 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
   // nearest one in range, and the delay table below keeps the exact reading.
   const bpm = clampMetronomeBpm(displayBpm)
   const { beatsPerMeasure, isCompoundMeter } = parseTimeSignature(timeSignature)
+  const isEighthBeat = timeSignature.endsWith("/8")
+
+  useWakeLock(isPlaying)
 
   // Refs for audio processing. One AudioContext for the component's lifetime:
   // it is created on the first start (inside the click, where browsers allow
@@ -121,9 +112,13 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
   const audioContextRef = useRef<AudioContext | null>(null)
   const nextNoteTimeRef = useRef<number>(0)
   const timerIDRef = useRef<number | null>(null)
-  const beatCountRef = useRef<number>(0)
+  const positionRef = useRef<ClickPosition>({ beat: 0, click: 0 })
   const bpmRef = useRef<number>(bpm)
   const beatsPerMeasureRef = useRef<number>(beatsPerMeasure)
+  const clicksPerBeatRef = useRef(clicksPerBeat)
+  // What the beat being played is split into. A new choice waits for the next
+  // beat, so the change never lands a click off the grid.
+  const clicksInBeatRef = useRef(clicksPerBeat)
   const oscillatorsRef = useRef<{ osc: OscillatorNode; gain: GainNode }[]>([])
   const isPlayingRef = useRef<boolean>(false)
   // Counts the starts, so a wait that began in one run cannot stop the next.
@@ -191,6 +186,17 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     bpmRef.current = bpm
   }, [bpm])
 
+  // Settings are read after the first render, so these follow the same way.
+  useEffect(() => {
+    clicksPerBeatRef.current = clicksPerBeat
+  }, [clicksPerBeat])
+
+  useEffect(() => {
+    const meter = parseTimeSignature(timeSignature)
+    beatsPerMeasureRef.current = meter.beatsPerMeasure
+    isCompoundMeterRef.current = meter.isCompoundMeter
+  }, [timeSignature])
+
   // Notify parent component of state changes
   useEffect(() => {
     if (onStateChange) {
@@ -214,17 +220,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     return context
   }
 
-  // Play a metronome click with nicer waveforms
-  const playClick = (audioContext: AudioContext, time: number) => {
-    // Get current beat count before incrementing
-    const currentBeatInMeasure = beatCountRef.current
-
-    // One accent map, shared with the beat indicator, so what the panel shows
-    // and what the speaker plays cannot disagree.
-    const voice = clickVoiceForAccent(
-      accentForBeat(currentBeatInMeasure, isCompoundMeterRef.current),
-    )
-
+  const playVoice = (audioContext: AudioContext, voice: ClickVoice, time: number, length: number) => {
     const osc = audioContext.createOscillator()
     const gainNode = audioContext.createGain()
 
@@ -235,13 +231,13 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     gainNode.gain.value = 0
     gainNode.gain.setValueAtTime(0, time)
     gainNode.gain.linearRampToValueAtTime(voice.gain, time + 0.005)
-    gainNode.gain.linearRampToValueAtTime(0.0001, time + 0.1)
+    gainNode.gain.linearRampToValueAtTime(0.0001, time + length)
 
     osc.connect(gainNode)
     gainNode.connect(audioContext.destination)
 
     osc.start(time)
-    osc.stop(time + 0.1)
+    osc.stop(time + length)
 
     // Tracked so a stop can silence clicks that are scheduled but not yet
     // played; released once this one has finished.
@@ -251,6 +247,12 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
       oscillatorsRef.current = oscillatorsRef.current.filter((item) => item !== entry)
       gainNode.disconnect()
     }
+  }
+
+  const playBeat = (audioContext: AudioContext, beat: number, time: number) => {
+    // One accent map, shared with the beat indicator, so what the panel shows
+    // and what the speaker plays cannot disagree.
+    playVoice(audioContext, clickVoiceForAccent(accentForBeat(beat, isCompoundMeterRef.current)), time, BEAT_CLICK_S)
 
     // Light the beat when it SOUNDS, not when it is scheduled. The scheduler
     // runs ahead of the clock, so painting here would put the display ahead of
@@ -258,13 +260,10 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     const paintId = window.setTimeout(() => {
       beatPaintTimeoutsRef.current = beatPaintTimeoutsRef.current.filter((id) => id !== paintId)
       if (isPlayingRef.current) {
-        setCurrentBeat(currentBeatInMeasure)
+        setCurrentBeat(beat)
       }
     }, beatPaintDelayMs(time, audioContext.currentTime))
     beatPaintTimeoutsRef.current.push(paintId)
-
-    // Update beat count AFTER scheduling the sound
-    beatCountRef.current = (currentBeatInMeasure + 1) % beatsPerMeasureRef.current
   }
 
   // Schedule every click that falls inside the lookahead window, then re-arm.
@@ -276,13 +275,29 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     const horizon = audioContext.currentTime + scheduleAhead
     const secondsPerBeat = 60.0 / bpmRef.current
 
-    const missed = missedBeats(nextNoteTimeRef.current, audioContext.currentTime, secondsPerBeat)
-    nextNoteTimeRef.current += missed * secondsPerBeat
-    beatCountRef.current = (beatCountRef.current + missed) % beatsPerMeasureRef.current
+    const moveOn = (steps: number) => {
+      nextNoteTimeRef.current += steps * (secondsPerBeat / clicksInBeatRef.current)
+      positionRef.current = advanceClicks(
+        positionRef.current,
+        steps,
+        clicksInBeatRef.current,
+        beatsPerMeasureRef.current,
+      )
+      if (positionRef.current.click === 0) clicksInBeatRef.current = clicksPerBeatRef.current
+    }
+
+    const missed = missedClicks(
+      nextNoteTimeRef.current,
+      audioContext.currentTime,
+      secondsPerBeat / clicksInBeatRef.current,
+    )
+    if (missed > 0) moveOn(missed)
 
     while (nextNoteTimeRef.current < horizon) {
-      playClick(audioContext, nextNoteTimeRef.current)
-      nextNoteTimeRef.current += secondsPerBeat
+      const { beat, click } = positionRef.current
+      if (click === 0) playBeat(audioContext, beat, nextNoteTimeRef.current)
+      else playVoice(audioContext, SUBDIVISION_VOICE, nextNoteTimeRef.current, SUBDIVISION_CLICK_S)
+      moveOn(1)
     }
 
     timerIDRef.current = window.setTimeout(scheduler, SCHEDULER_INTERVAL_MS)
@@ -295,7 +310,6 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
 
     setIsPlaying(false)
     isPlayingRef.current = false
-    beatCountRef.current = 0
     setCurrentBeat(NO_BEAT)
     setAudioSessionType("auto")
 
@@ -368,7 +382,8 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     // paint lights the downbeat when it sounds. A suspended context's clock
     // is frozen until resume() lands, so the delay is measured from wherever
     // the clock restarts.
-    beatCountRef.current = 0
+    positionRef.current = { beat: 0, click: 0 }
+    clicksInBeatRef.current = clicksPerBeat
     setCurrentBeat(NO_BEAT)
     nextNoteTimeRef.current = audioContext.currentTime + START_DELAY_S
 
@@ -387,18 +402,17 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     }
   }
 
-  const handleTimeSignatureChange = (signature: string) => {
-    const next = parseTimeSignature(signature)
+  const handleTimeSignatureChange = (signature: TimeSignature) => {
     setTimeSignature(signature)
-    beatsPerMeasureRef.current = next.beatsPerMeasure
-    isCompoundMeterRef.current = next.isCompoundMeter
 
     // A new meter starts on its downbeat. Clicks already committed to the
     // audio clock still play out; only their paints are dropped, because the
     // cell they would light belongs to the old measure.
     if (isPlayingRef.current) {
       cancelPendingBeatPaints()
-      beatCountRef.current = 0
+      // Part way through a split beat, its last clicks play out first.
+      const { click } = positionRef.current
+      positionRef.current = { beat: click === 0 ? 0 : -1, click }
       setCurrentBeat(NO_BEAT)
     }
   }
@@ -467,16 +481,16 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
             isCompoundMeter={isCompoundMeter}
           />
 
-          {/* On the grid of the step keys above, gap included: start takes three
-              quarters of the row and the meter one. */}
-          <div className={cn("flex", beatsPerMeasure > 9 ? "gap-1" : "gap-1.5")}>
+          {/* On the grid of the step keys above, gap included: start takes half
+              the row, and the clicks and the meter a quarter each. */}
+          <div className={cn("grid grid-cols-4", beatsPerMeasure > 9 ? "gap-1" : "gap-1.5")}>
             {/* The label stays put, as on a drum machine: the lamp and
                 aria-pressed carry the state. */}
             <Button
               variant="dark"
               onClick={handleToggleMetronome}
               aria-pressed={isPlaying}
-              className={cn("flex-1", isPlaying && "key-down")}
+              className={cn("col-span-2 px-0 narrow:gap-2", isPlaying && "key-down")}
             >
               <span className="lamp" data-lit={isPlaying} aria-hidden="true" />
               <span>
@@ -484,14 +498,36 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
               </span>
             </Button>
 
+            <Select
+              value={String(clicksPerBeat)}
+              onValueChange={(value) => setClicksPerBeat(Number(value) as ClicksPerBeat)}
+            >
+              <SelectTrigger className="min-w-0 gap-1 px-2.5 narrow:px-1.5" aria-label="Clicks per beat">
+                <SelectValue>
+                  <BeatNotes clicks={clicksPerBeat} isEighthBeat={isEighthBeat} />
+                  <span className="sr-only">{clicksPerBeatName(clicksPerBeat)}</span>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectLabel>Clicks per beat</SelectLabel>
+                  {CLICKS_PER_BEAT.map((clicks) => (
+                    <SelectItem key={clicks} value={String(clicks)} textValue={String(clicks)}>
+                      <span className="flex h-6 items-center gap-3">
+                        <span className="flex w-8">
+                          <BeatNotes clicks={clicks} isEighthBeat={isEighthBeat} />
+                        </span>
+                        <span aria-hidden="true">{clicks}</span>
+                        <span className="sr-only">{clicksPerBeatName(clicks)}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+
             <Select value={timeSignature} onValueChange={handleTimeSignatureChange}>
-              <SelectTrigger
-                className={cn(
-                  "shrink-0 px-2.5 narrow:w-20",
-                  beatsPerMeasure > 9 ? "w-[calc((100%-0.75rem)/4)]" : "w-[calc((100%-1.125rem)/4)]",
-                )}
-                aria-label="Time signature"
-              >
+              <SelectTrigger className="min-w-0 gap-1 px-2.5 narrow:px-1.5" aria-label="Time signature">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

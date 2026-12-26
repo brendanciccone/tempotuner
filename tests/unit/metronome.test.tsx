@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Metronome } from "@/components/metronome"
-import { clickVoiceForAccent } from "@/utils/metronome-timing"
+import { clickVoiceForAccent, SUBDIVISION_VOICE } from "@/utils/metronome-timing"
+import { setSetting } from "@/utils/settings"
 
 // ----------------------------------------------------------------
 // A Web Audio stand-in with a clock the test drives by hand. jsdom has no
@@ -418,6 +419,58 @@ describe("metronome scheduling", () => {
     expect(later[0].frequency.value).toBe(clickVoiceForAccent("regular").frequency)
   })
 
+  it.each([
+    [2, 0.25],
+    [3, 1 / 6],
+    [4, 0.125],
+  ] as const)("splits each beat into %d clicks, quieter than the beats", (clicksPerBeat, spacing) => {
+    setSetting("clicksPerBeat", clicksPerBeat)
+    renderMetronome(120)
+    toggle()
+    const context = onlyContext()
+    for (let i = 0; i < 40; i++) advanceClock(context, 0.05)
+
+    const clicks = context.oscillators.map((osc) => ({ at: osc.start.mock.calls[0][0], hz: osc.frequency.value }))
+    expect(clicks.length).toBeGreaterThanOrEqual(4 * clicksPerBeat)
+    clicks.forEach(({ at, hz }, i) => {
+      expect(at).toBeCloseTo(0.1 + i * spacing, 5)
+      const beat = i / clicksPerBeat
+      const voice = Number.isInteger(beat)
+        ? clickVoiceForAccent(beat % 4 === 0 ? "primary" : "regular")
+        : SUBDIVISION_VOICE
+      expect(hz).toBe(voice.frequency)
+    })
+  })
+
+  it("starts a new split on the next beat, never part way through one", () => {
+    setSetting("clicksPerBeat", 4)
+    renderMetronome(60)
+    toggle()
+    const context = onlyContext()
+    // Past the second of the four clicks of beat one: 0.1, 0.35.
+    for (let i = 0; i < 8; i++) advanceClock(context, 0.05)
+    act(() => setSetting("clicksPerBeat", 1))
+    for (let i = 0; i < 40; i++) advanceClock(context, 0.05)
+
+    const times = context.oscillators.map((osc) => Number(osc.start.mock.calls[0][0].toFixed(3)))
+    expect(times.slice(0, 6)).toEqual([0.1, 0.35, 0.6, 0.85, 1.1, 2.1])
+  })
+
+  it("plays out a split beat before a new meter's downbeat", () => {
+    setSetting("clicksPerBeat", 2)
+    renderMetronome(60)
+    toggle()
+    const context = onlyContext()
+    for (let i = 0; i < 4; i++) advanceClock(context, 0.05)
+    act(() => setSetting("timeSignature", "3/4"))
+    for (let i = 0; i < 80; i++) advanceClock(context, 0.05)
+
+    const downbeats = context.oscillators
+      .filter((osc) => osc.frequency.value === clickVoiceForAccent("primary").frequency)
+      .map((osc) => Number(osc.start.mock.calls[0][0].toFixed(3)))
+    expect(downbeats).toEqual([0.1, 3.1])
+  })
+
   it("queues further ahead while the tab is hidden", () => {
     // Hidden tabs can have their timers throttled to about once a second, so
     // a 100ms queue would run dry between scheduler passes.
@@ -486,5 +539,35 @@ describe("metronome accessibility", () => {
     render(<Metronome bpm={120} onBpmChange={() => {}} />)
 
     expect(screen.getByRole("heading", { level: 2, name: /calculator/i })).toBeInTheDocument()
+  })
+})
+
+describe("clicks per beat", () => {
+  const trigger = () => screen.getByRole("combobox", { name: "Clicks per beat" })
+
+  it("says how many in words, and is remembered", () => {
+    setSetting("clicksPerBeat", 3)
+    renderMetronome()
+    expect(trigger()).toHaveTextContent("3 clicks per beat")
+    act(() => setSetting("clicksPerBeat", 1))
+    expect(trigger()).toHaveTextContent("1 click per beat")
+  })
+
+  it.each([
+    ["4/4", [0, 1, 1, 2]],
+    ["6/8", [1, 2, 2, 3]],
+  ] as const)("draws the notes that fill one beat of %s", (signature, beams) => {
+    // The beat of 6/8 is an eighth, so splitting it takes one beam more.
+    setSetting("timeSignature", signature)
+    for (const clicks of [1, 2, 3, 4] as const) {
+      setSetting("clicksPerBeat", clicks)
+      const { unmount } = renderMetronome()
+      const drawing = trigger().querySelector("svg")!
+      expect(drawing.querySelectorAll("ellipse")).toHaveLength(clicks)
+      const flags = drawing.querySelectorAll("path").length
+      expect(drawing.querySelectorAll("svg > rect").length + flags, `${clicks}`).toBe(beams[clicks - 1])
+      expect(drawing.querySelector("text")?.textContent).toBe(clicks === 3 ? "3" : undefined)
+      unmount()
+    }
   })
 })

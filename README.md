@@ -23,10 +23,13 @@
 
 ## Features
 
-- **Tuner:** hears any note through your microphone. Set the A4 reference, and choose sharps or flats.
+- **Tuner:** hears any note through your microphone, or goes string by string on guitar and bass. Set the A4 reference, and choose sharps or flats.
+- **Reference tones:** play A4 or any open string to tune by ear.
 - **Tap tempo:** tap the pad or any key to find a song's BPM.
-- **Metronome:** 40 to 240 BPM in simple, compound and odd time signatures.
+- **Metronome:** 40 to 240 BPM in simple, compound and odd time signatures, with one to four clicks per beat.
 - **Delay and reverb calculator:** note lengths in milliseconds for the current tempo.
+
+Your settings are remembered on your device, and the screen stays on while you tune or play.
 
 ## Browser support
 

@@ -3,16 +3,16 @@ import { Label } from "@/components/ui/label"
 import { Section } from "@/components/ui/section"
 import { Sign } from "@/components/ui/sign"
 import { Switch } from "@/components/ui/switch"
-import { DEFAULT_A4_FREQ, MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
+import { MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
 
 interface TunerSettingsProps {
+  className?: string
   referenceFreq: number
   useFlats: boolean
   showOctave: boolean
   onToggleNotation: () => void
   onToggleOctaveDisplay: () => void
   onAdjustReferenceFreq: (increment: number) => void
-  onResetReferenceFreq: () => void
 }
 
 interface ToggleRowProps {
@@ -35,21 +35,21 @@ const ToggleRow = ({ id, label, checked, onToggle }: ToggleRowProps) => (
 )
 
 export function TunerSettings({
+  className,
   referenceFreq,
   useFlats,
   showOctave,
   onToggleNotation,
   onToggleOctaveDisplay,
   onAdjustReferenceFreq,
-  onResetReferenceFreq,
 }: TunerSettingsProps) {
   return (
-    <Section title="Calibration" tone="blue">
-      <div className="flex flex-col gap-4">
+    <Section title="Calibration" tone="blue" className={className}>
+      <div className="flex flex-col gap-4 short:split:grid short:split:grid-cols-2 short:split:gap-x-6">
         <ToggleRow id="notation-toggle" label="Use flats" checked={useFlats} onToggle={onToggleNotation} />
         <ToggleRow id="octave-toggle" label="Show octave" checked={showOctave} onToggle={onToggleOctaveDisplay} />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 short:split:col-start-2 short:split:row-span-2 short:split:row-start-1">
           <span className="text-base font-semibold" id="reference-freq-label">
             A4 reference
           </span>
@@ -73,11 +73,6 @@ export function TunerSettings({
             </Button>
           </div>
         </div>
-        {referenceFreq !== DEFAULT_A4_FREQ && (
-          <Button onClick={onResetReferenceFreq} className="self-end">
-            Reset to {DEFAULT_A4_FREQ} Hz
-          </Button>
-        )}
       </div>
     </Section>
   )
