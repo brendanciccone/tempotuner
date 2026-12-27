@@ -24,12 +24,12 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 ## Where things live
 
-- `src/pages/`: `index.astro` (the app island), `404.astro` (noindex), `privacy.astro` (the privacy policy: noindex, linked from the panel's footer) and `sitemap.xml.ts`, which renders `lib/sitemap.ts`.
-- `src/layouts/console-layout.astro`: the `<head>` (title, description, OpenGraph tags, fonts, icons) and the screen frame.
-- `src/styles/globals.css`: the Green Console theme and its design tokens. Its header lists the six laws every component is styled against.
-- `components/`: `app.tsx` (the island), the tuner, tap tempo and metronome, and `ui/` (shadcn-style Radix primitives, configured in `components.json`).
+- `src/pages/`: `index.astro` (the app island), `404.astro` (noindex), `privacy.astro` (the privacy policy: noindex, linked from the footer) and `sitemap.xml.ts`, which renders `lib/sitemap.ts`.
+- `src/layouts/page-layout.astro`: the `<head>` (title, description, OpenGraph tags, fonts, icons).
+- `src/styles/globals.css`: the Studio Rack theme, a retro audio plugin window. It holds the design tokens, the moulded parts (`unit`, `band`, `plate`, `lens`, `bezel`, `dial`, `lamp`, `key`, `pad`, `step`, `knob`) and the Windows High Contrast mapping.
+- `components/`: `app.tsx` (the island), `unit.tsx` (the case every page sits in), `wordmark.tsx` (the logo), the tuner, tap tempo and metronome, and `ui/` (shadcn-style Radix primitives, configured in `components.json`, plus the knob and the LED segment display).
 - `hooks/use-tuner.ts` and `utils/`: microphone capture, YIN pitch detection, FFT, note math and metronome timing.
-- `tests/unit/`, `tests/integration/` (the sitemap endpoint) and `tests/security/` (dependency floors). Imports use the `@/` alias for the repo root.
+- `tests/unit/`, `tests/integration/` (the sitemap endpoint and the built stylesheet) and `tests/security/` (dependency floors). Imports use the `@/` alias for the repo root.
 - `public/`: icons, `og-image.png`, `manifest.webmanifest`, `robots.txt` and `_headers`.
 - `pnpm-workspace.yaml`: every pnpm setting. Each override names its advisory and when it can go.
 - `DEPLOY.md`: the Cloudflare side in detail.
@@ -38,8 +38,8 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 - A bug fix comes with a regression test that fails without the fix.
 - `tests/security/dependency-floors.test.ts` asserts the locked version of every package whose advisory was fixed only through the lockfile or an override. When you fix a new one that way, add its floor there.
-- Style with Tailwind classes and the tokens in `globals.css`, merged with `cn()` from `lib/utils.ts`. One phosphor green only: hierarchy comes from brightness and inverse video, never a second hue.
-- The README has no changelog and no test counts; commit messages and PRs hold that history.
+- Style with Tailwind classes and the tokens in `globals.css`, merged with `cn()` from `lib/utils.ts`. Colour is wiring: red is live or the downbeat, green is in tune, and text or shape always says the same thing. A new colour token also needs a value in the `forced-colors` block; `tests/unit/theme.test.ts` checks that and the contrast.
+- Keep the README short: what the app is, screenshots, features, browser support and how to run it. It has no changelog and no test counts; commit messages and PRs hold that history, and deeper detail goes in this file or DEPLOY.md.
 - Docs (README, DEPLOY.md, this file) use no em or en dashes.
 - Keep `src/pages/privacy.astro` true: it says no audio leaves the device, nothing is saved and no cookies are set. Update it and its date if that changes.
 
@@ -47,8 +47,12 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 - `wrangler.jsonc` must stay. Without it, `wrangler deploy` detects Astro and installs the `@astrojs/cloudflare` SSR adapter, which this static site must not use.
 - Use `pnpm run deploy`, never `pnpm deploy`, which is a built-in pnpm command.
-- The build downloads VT323 and Silkscreen from Google Fonts and self-hosts them under `/_astro/fonts/`, so a build needs network access to `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
+- The build downloads Barlow Semi Condensed from Google Fonts and self-hosts it under `/_astro/fonts/`, so a build needs network access to `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
 - The production URL is written in two places: `site` in `astro.config.mjs` (OpenGraph tags, the canonical link and the sitemap) and the `Sitemap:` line in `public/robots.txt`. Change both together.
+- `BROWSER_TARGETS` in `astro.config.mjs` sets the oldest supported browsers for the JavaScript and the CSS, and `tests/integration/browser-support.test.ts` checks the built stylesheet. Tailwind's own optimizer stays off because its targets are fixed and newer.
+- The build flattens Tailwind's cascade layers with `@csstools/postcss-cascade-layers`, because browsers from before spring 2022 skip layered rules whole. For the same reason, don't use Tailwind's `translate-*`, `rotate-*`, `scale-*` or `aspect-*` classes: use `transform` and an explicit width and height. Don't use its `max-*` variants either, which build to a media query those browsers ignore: use the `narrow`, `short`, `split` and `tablet` variants in `globals.css`.
+- Without a user gesture, `AudioContext.resume()` stays pending instead of rejecting. Use `resumeAudioContext()` from `utils/audio-context.ts`, never a bare `await context.resume()`.
+- Never gate the tuner on loudness. Automatic gain is off, so a guitar half a metre from a phone is very quiet; how clear the pitch is decides (`detectPitchYIN`), and `utils/steady-background.ts` drops steady hum.
 - `.astro` files are not linted: eslint-plugin-astro releases that understand Astro 7 need ESLint 10. `astro check` still type-checks them.
 - Astro 7.4 needs Node 22.23.4 or later. `.node-version` is `24`.
 
@@ -56,7 +60,8 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 - Production is the Worker's own URL; no custom domain is attached.
 - Railway hosting is retired. The site moved from Next.js to Astro in November 2026 and has no server code or environment variables; no audio leaves the browser.
-- The theme adapts Amber Console by Diederik (BSD-3-Clause). Keep its notice in `LICENSES/amber-console.BSD-3-Clause.txt` and the credit in the README and `globals.css`.
+- The Studio Rack theme replaced a green console theme adapted from a BSD-licensed project in December 2026. It was written from scratch so that project's notice could go: do not bring its styles back from git history.
+- Studio Rack is the only theme. Don't add alternatives, a light or dark variant, or a theme switcher. The `forced-colors` block is not a theme: it is what keeps the app usable in Windows High Contrast, so it stays.
 
 ## Open questions
 

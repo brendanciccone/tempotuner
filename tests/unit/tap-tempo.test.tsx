@@ -17,9 +17,7 @@ afterEach(() => {
 })
 
 const getBpm = (): string => {
-  const readout = screen.getByText("Beats Per Minute").parentElement
-  if (!readout) throw new Error("BPM readout not found")
-  const value = readout.querySelector(".tabular-nums")
+  const value = screen.getByTestId("bpm-readout").querySelector(".sr-only")
   if (!value) throw new Error("BPM value not found")
   return value.textContent ?? ""
 }
@@ -472,5 +470,22 @@ describe("tap tempo keyboard input", () => {
     fireEvent.click(pad)
 
     expect(getBpm()).toBe("---")
+  })
+})
+
+describe("tap tempo readout", () => {
+  it("shrinks a reading too long for the panel instead of spilling out of it", () => {
+    render(<TapTempo />)
+    fireEvent.keyDown(window, { key: "a" })
+    vi.advanceTimersByTime(1)
+    fireEvent.keyDown(window, { key: "a" })
+    expect(getBpm()).toBe("60000")
+
+    const drawings = screen.getByTestId("bpm-readout").querySelectorAll("svg")
+    expect(drawings).toHaveLength(2)
+    for (const drawing of drawings) {
+      expect(drawing).toHaveClass("max-w-full")
+      expect(drawing.parentElement).toHaveClass("min-w-0")
+    }
   })
 })

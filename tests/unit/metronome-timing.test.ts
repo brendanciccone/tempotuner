@@ -7,6 +7,7 @@ import {
   clickVoiceForAccent,
   MAX_METRONOME_BPM,
   MIN_METRONOME_BPM,
+  missedBeats,
   parseTimeSignature,
 } from "@/utils/metronome-timing"
 
@@ -14,6 +15,24 @@ import {
 // Bad input first: both helpers are called from a scheduler that runs off the
 // AudioContext clock, where a NaN propagates silently into a timer.
 // ----------------------------------------------------------------
+
+describe("missedBeats", () => {
+  it("rejects a beat length that would never catch up", () => {
+    expect(() => missedBeats(0, 1, 0)).toThrow(RangeError)
+    expect(() => missedBeats(0, 1, Number.NaN)).toThrow(RangeError)
+  })
+
+  it("keeps a click that is due, upcoming or only slightly late", () => {
+    expect(missedBeats(10, 9.9, 0.5)).toBe(0)
+    expect(missedBeats(10, 10, 0.5)).toBe(0)
+    expect(missedBeats(10, 10.04, 0.5)).toBe(0)
+  })
+
+  it("drops exactly enough beats to land back on the grid", () => {
+    // 10.0 to 12.5 have passed; 13.0 is the next beat still to come.
+    expect(missedBeats(10, 12.6, 0.5)).toBe(6)
+  })
+})
 
 describe("accentForBeat", () => {
   it("rejects a beat index that is not a non-negative integer", () => {

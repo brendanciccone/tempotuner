@@ -9,6 +9,7 @@ import { renderHook, act, waitFor } from "@testing-library/react"
 const mockGetUserMedia = vi.fn()
 const mockAudioContextResume = vi.fn().mockResolvedValue(undefined)
 const mockAudioContextClose = vi.fn().mockResolvedValue(undefined)
+const mockCreateBiquadFilter = () => ({ type: "", frequency: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() })
 const mockSourceConnect = vi.fn()
 const mockSourceDisconnect = vi.fn()
 const mockTrackStop = vi.fn()
@@ -32,6 +33,7 @@ const createMockAudioContext = (options: MockOptions = {}) => {
       smoothingTimeConstant: 0,
       getFloatTimeDomainData: mockGetFloatTimeDomainData,
     })
+    createBiquadFilter = mockCreateBiquadFilter
     createMediaStreamSource = () => ({
       connect: mockSourceConnect,
       disconnect: mockSourceDisconnect,
@@ -140,17 +142,16 @@ describe("useTuner", () => {
   it("startWithGesture clears needsUserGesture when resume succeeds", async () => {
     // Mimic iOS Safari: resume() outside a user gesture resolves but leaves
     // state="suspended"; resume() inside a gesture actually transitions to
-    // "running". We approximate that by flipping state only on the 2nd call.
+    // "running".
     let currentState = "suspended"
-    let resumeCalls = 0
+    let inGesture = false
     class iOSLikeContext {
       get state() {
         return currentState
       }
       sampleRate = 44100
       resume = vi.fn().mockImplementation(async () => {
-        resumeCalls++
-        if (resumeCalls >= 2) currentState = "running"
+        if (inGesture) currentState = "running"
       })
       close = mockAudioContextClose
       createAnalyser = () => ({
@@ -158,6 +159,7 @@ describe("useTuner", () => {
         smoothingTimeConstant: 0,
         getFloatTimeDomainData: mockGetFloatTimeDomainData,
       })
+      createBiquadFilter = mockCreateBiquadFilter
       createMediaStreamSource = () => ({
         connect: mockSourceConnect,
         disconnect: mockSourceDisconnect,
@@ -171,6 +173,7 @@ describe("useTuner", () => {
       expect(result.current[0].needsUserGesture).toBe(true)
     })
 
+    inGesture = true
     await act(async () => {
       await result.current[1].startWithGesture()
     })
@@ -178,6 +181,72 @@ describe("useTuner", () => {
     expect(result.current[0].needsUserGesture).toBe(false)
 
     unmount()
+  })
+
+  it("prompts when a call interrupts the audio, and clears the prompt when it ends", async () => {
+    // iOS parks the context while the page stays visible, so no
+    // visibilitychange fires. The analyser then repeats its last frame, which
+    // left the last note frozen on the panel.
+    const contexts: Array<{ state: string; onstatechange: (() => void) | null }> = []
+    const BaseContext = createMockAudioContext()
+    vi.stubGlobal(
+      "AudioContext",
+      class extends BaseContext {
+        onstatechange: (() => void) | null = null
+        constructor() {
+          super()
+          contexts.push(this)
+        }
+      },
+    )
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      for (let i = 0; i < buffer.length; i++) buffer[i] = 0.4 * Math.sin((2 * Math.PI * 440 * i) / 44100)
+    })
+
+    const { result, unmount } = renderHook(() => useTuner())
+    await waitFor(() => expect(result.current[0].currentNoteWithoutOctave).toBe("A"))
+
+    const changeState = (state: string) =>
+      act(() => {
+        contexts[0].state = state
+        contexts[0].onstatechange?.()
+      })
+
+    changeState("interrupted")
+    expect(result.current[0].needsUserGesture).toBe(true)
+    expect(result.current[0].currentNoteWithoutOctave).toBeNull()
+
+    changeState("running")
+    expect(result.current[0].needsUserGesture).toBe(false)
+    await waitFor(() => expect(result.current[0].currentNoteWithoutOctave).toBe("A"))
+
+    unmount()
+    mockGetFloatTimeDomainData.mockReset()
+  })
+
+  it("reports a microphone that is unplugged while the tuner is running", async () => {
+    // Regression: the track ended silently and the panel said "awaiting
+    // signal" for ever, with no way to retry.
+    const track: { stop: () => void; onended?: () => void } = { stop: mockTrackStop }
+    mockGetUserMedia.mockResolvedValue({ getTracks: () => [track] })
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      for (let i = 0; i < buffer.length; i++) buffer[i] = 0.4 * Math.sin((2 * Math.PI * 440 * i) / 44100)
+    })
+
+    const { result, unmount } = renderHook(() => useTuner())
+    await waitFor(() => expect(result.current[0].currentNoteWithoutOctave).toBe("A"))
+
+    act(() => track.onended?.())
+    expect(result.current[0].error).toMatch(/disconnected/i)
+    expect(result.current[0].currentNoteWithoutOctave).toBeNull()
+
+    // Nothing listens any more.
+    mockGetFloatTimeDomainData.mockClear()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(mockGetFloatTimeDomainData).not.toHaveBeenCalled()
+
+    unmount()
+    mockGetFloatTimeDomainData.mockReset()
   })
 
   it("surfaces a permission error to state and exposes retry()", async () => {
@@ -284,6 +353,92 @@ describe("useTuner", () => {
     expect(result.current[0].tuningStatus).toBe("flat")
 
     unmount()
+  })
+
+  // From close to the microphone down to a guitar across the room. The quiet
+  // ones regress: a fixed level cut-off used to drop anything under 0.03.
+  it.each([0.1, 0.05, 0.01, 0.002])("reads a note of amplitude %d that was sounding before it started", async (amplitude) => {
+    // The analyser fills from the end, so the first frames are part silence.
+    const samplesPerFrame = Math.round(44100 * 0.035)
+    let frames = 0
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      frames += 1
+      const silentUntil = buffer.length - frames * samplesPerFrame
+      for (let i = 0; i < buffer.length; i++) {
+        buffer[i] = i < silentUntil ? 0 : amplitude * Math.sin((2 * Math.PI * 440 * i) / 44100)
+      }
+    })
+
+    const { result, unmount } = renderHook(() => useTuner())
+
+    await waitFor(() => expect(result.current[0].currentNote).toBe("A4"), { timeout: 3000 })
+
+    unmount()
+  })
+
+  it("shows no note for noise, however loud", async () => {
+    let seed = 1
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      for (let i = 0; i < buffer.length; i++) {
+        seed = (seed * 16807) % 2147483647
+        buffer[i] = (seed / 2147483647 - 0.5) * 0.8
+      }
+    })
+
+    const { result, unmount } = renderHook(() => useTuner())
+    await waitFor(() => expect(result.current[0].isInitializing).toBe(false))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)))
+
+    expect(mockGetFloatTimeDomainData.mock.calls.length).toBeGreaterThan(5)
+    expect(result.current[0].currentNote).toBeNull()
+
+    unmount()
+  })
+
+  describe("with a clock", () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    /** What the microphone hears from now on: a sine at each frame's frequency, or nothing for 0. */
+    const hear = (amplitude: number, frequency: (frame: number) => number) => {
+      let frame = 0
+      mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+        const step = (2 * Math.PI * frequency(frame++)) / 44100
+        for (let i = 0; i < buffer.length; i++) buffer[i] = amplitude * Math.sin(step * i)
+      })
+    }
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    it("clears quiet hum from the panel, and forgets it when the microphone changes", async () => {
+      hear(0.003, () => 100)
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(3000)
+      expect(result.current[0].currentNote).toBe("G2")
+      await pass(8000)
+      expect(result.current[0].currentNote).toBeNull()
+
+      await act(async () => result.current[1].retry())
+      await pass(3000)
+      expect(result.current[0].currentNote).toBe("G2")
+      unmount()
+    })
+
+    it("keeps showing a soft tune for as long as it is played", async () => {
+      const notes = [262, 294, 330, 349, 392, 440]
+      hear(0.003, (frame) => notes[Math.floor(frame / 30) % notes.length])
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(14500)
+      expect(result.current[0].currentNote).not.toBeNull()
+      unmount()
+    })
+
+    it("shows nothing for a pitch that keeps breaking up", async () => {
+      hear(0.1, (frame) => (frame % 3 === 2 ? 0 : 440))
+      const { result, unmount } = renderHook(() => useTuner())
+      await pass(2000)
+      expect(result.current[0].currentNote).toBeNull()
+      unmount()
+    })
   })
 
   it("unmount stops the underlying media-stream tracks", async () => {

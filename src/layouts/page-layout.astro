@@ -30,8 +30,8 @@ const ogImageUrl = new URL("/og-image.png", Astro.site)
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000b04" />
-    {/* The panel is dark and has no light variant, so the browser's own chrome —
+    <meta name="theme-color" content="#1f1c1a" />
+    {/* The page is dark and has no light variant, so the browser's own chrome —
         scrollbars, overscroll, the canvas before CSS loads — should be dark too
         rather than flashing white. */}
     <meta name="color-scheme" content="dark" />
@@ -39,8 +39,7 @@ const ogImageUrl = new URL("/og-image.png", Astro.site)
     <meta name="description" content={DESCRIPTION} />
     <slot name="head" />
 
-    <Font cssVariable="--font-vt323" preload />
-    <Font cssVariable="--font-silkscreen" preload />
+    <Font cssVariable="--font-barlow" preload />
 
     <link rel="icon" href="/favicon.ico" />
     <link rel="icon" href="/favicon-16x16.png" sizes="16x16" type="image/png" />
@@ -49,7 +48,7 @@ const ogImageUrl = new URL("/og-image.png", Astro.site)
     <link rel="icon" href="/android-chrome-192x192.png" sizes="192x192" type="image/png" />
     <link rel="icon" href="/android-chrome-512x512.png" sizes="512x512" type="image/png" />
     {/* Lets Android and desktop Chrome install the app with its own name, icon
-        and panel colour. The 192/512 icons are only read from the manifest. */}
+        and colour. The 192/512 icons are only read from the manifest. */}
     <link rel="manifest" href="/manifest.webmanifest" />
 
     <meta property="og:title" content={SITE_TITLE} />
@@ -69,16 +68,6 @@ const ogImageUrl = new URL("/og-image.png", Astro.site)
     <meta name="twitter:image" content={ogImageUrl.href} />
   </head>
   <body>
-    <div class="ac-screen"><slot /></div>
-    {/* The glass, a sibling of the frame rather than a child of it: Radix
-        portals mount to <body>, so an overlay nested inside the frame would
-        stop at the edge of every dropdown and dialog. Each layer needs its
-        own node because one element has only a single ::after. */}
-    <div class="ac-glass" aria-hidden="true">
-      <span class="ac-bloom"></span>
-      <span class="ac-retrace"></span>
-      <span class="ac-mesh"></span>
-      <span class="ac-scanlines"></span>
-    </div>
+    <slot />
   </body>
 </html>

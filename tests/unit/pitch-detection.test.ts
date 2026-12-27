@@ -4,6 +4,7 @@ import {
   analysisFrameSize,
   detectPitchYIN,
   differenceFunction,
+  getRMS,
   MIN_FREQUENCY,
   PITCH_SEARCH_FLOOR,
 } from "@/utils/audio-processing"
@@ -182,8 +183,58 @@ describe("detectPitchYIN", () => {
     expect(detectPitchYIN(new Float32Array(FRAME), SAMPLE_RATE)).toBe(0)
   })
 
-  it("returns 0 for a signal below the RMS gate", () => {
-    expect(detectPitchYIN(tone(440, { amplitude: 0.01 }), SAMPLE_RATE)).toBe(0)
+  // Regression: anything under an RMS of 0.02 was dropped, which is most of
+  // what a phone hears of a guitar half a metre away.
+  it.each([0.01, 0.002, 0.0007])("reads a clear tone of amplitude %d", (amplitude) => {
+    expect(Math.abs(centsBetween(detectPitchYIN(tone(110, { amplitude }), SAMPLE_RATE), 110))).toBeLessThan(1)
+  })
+
+  // Regression: noise puts ripples on the side of a low note's dip, and the
+  // search stopped at the first one. That made the period too short every
+  // time, so a string in tune read sharp, and sharper as it faded.
+  it.each([
+    ["E1", 41.2, 48000, 10],
+    ["A1", 55, 48000, 10],
+    ["E1", 41.2, 96000, 12],
+    ["E2", 82.41, 96000, 12],
+  ])("reads a quiet %s (%d Hz) in tune at %d Hz with noise %d dB under it", (_, frequency, sampleRate, decibels) => {
+    const amplitude = 0.01
+    const length = 400000
+    const quiet = tone(frequency, { sampleRate, length, amplitude, harmonics: [0.5, 0.33, 0.25] })
+    const noise = seededNoise(length, 1)
+    const gain = getRMS(quiet) / getRMS(noise) / 10 ** (decibels / 20)
+    const noisy = quiet.map((sample, i) => sample + gain * noise[i])
+
+    const frames = 40
+    let sum = 0
+    for (let k = 0; k < frames; k++) {
+      const frame = noisy.slice(k * 9000, k * 9000 + analysisFrameSize(sampleRate))
+      sum += centsBetween(detectPitchYIN(frame, sampleRate), frequency)
+    }
+    expect(Math.abs(sum / frames)).toBeLessThan(3)
+  })
+
+  it("returns 0 below the level of silence", () => {
+    expect(detectPitchYIN(tone(440, { amplitude: 0.0002 }), SAMPLE_RATE)).toBe(0)
+  })
+
+  it("returns 0 for a tone buried in noise, which has no clear pitch", () => {
+    const noisy = tone(220, { amplitude: 0.1 })
+    seededNoise(FRAME, 0.3).forEach((sample, i) => {
+      noisy[i] += sample
+    })
+    expect(detectPitchYIN(noisy, SAMPLE_RATE)).toBe(0)
+  })
+
+  // The best of a bad lot used to be shown here: a pitch nobody played.
+  it("returns 0 for a tone barely above the noise", () => {
+    const noisy = tone(220, { amplitude: 0.1 })
+    const noise = seededNoise(FRAME, 1)
+    const gain = getRMS(noisy) / getRMS(noise) / 10 ** (5 / 20)
+    noise.forEach((sample, i) => {
+      noisy[i] += gain * sample
+    })
+    expect(detectPitchYIN(noisy, SAMPLE_RATE)).toBe(0)
   })
 
   it("returns 0 for a frame too short to hold any lag in range", () => {

@@ -1,4 +1,5 @@
-import { analysisFrameSize, detectPitchYIN, SIGNAL_THRESHOLD } from "@/utils/audio-processing"
+import { resumeAudioContext } from "@/utils/audio-context"
+import { analysisFrameSize, detectPitchYIN } from "@/utils/audio-processing"
 
 // Augment Window so we can access the legacy webkit-prefixed AudioContext
 // constructor without a cast. Some older WebKit builds (and Safari versions
@@ -9,10 +10,9 @@ declare global {
   }
 }
 
-// Noise floor tracking constants
-const NOISE_FLOOR_ALPHA = 0.05 // Slow EMA for ambient noise estimation
-const NOISE_FLOOR_MULTIPLIER = 3 // Signal must be N× above noise floor
-const NOISE_FLOOR_MIN = SIGNAL_THRESHOLD // Never go below the hard minimum
+// Just under A0 (27.5Hz), the lowest note read. Handling noise, wind and traffic
+// sit below it, and can be stronger than a quiet string.
+const RUMBLE_FILTER_HZ = 24
 
 // Only a fallback for getSampleRate() before a context exists; the context
 // itself always runs at the device's own rate (see createAudioContext).
@@ -23,7 +23,7 @@ const FALLBACK_SAMPLE_RATE = 44100
  *
  * `success` means the mic stream is live and the AudioContext is running.
  * `needs-gesture` means the AudioContext was created but is still suspended
- * after `resume()` (typical on iOS Safari without a user gesture). The caller
+ * after `resume()` (any browser, when the page has had no user gesture). The caller
  * should surface a "tap to start" UI that calls {@link AudioAnalyzer.resume}.
  * `error` carries an actionable message already shown to the user.
  * `cancelled` means {@link AudioAnalyzer.cleanup} ran while initialisation was
@@ -42,6 +42,7 @@ type FailureReason =
   | "permission-denied"
   | "no-microphone"
   | "microphone-busy"
+  | "microphone-disconnected"
   | "constraints-unsupported"
   | "aborted"
   | "audio-context-unavailable"
@@ -58,6 +59,8 @@ const FAILURE_MESSAGES: Record<FailureReason, string> = {
     "No microphone was found. Please connect a microphone and try again.",
   "microphone-busy":
     "Your microphone is in use by another app. Close other apps using the mic and try again.",
+  "microphone-disconnected":
+    "The microphone was disconnected. Reconnect it or choose another, then try again.",
   "constraints-unsupported":
     "Your microphone doesn't support the requested settings. Try a different input device.",
   "aborted": "Microphone request was cancelled. Try again to start the tuner.",
@@ -78,26 +81,34 @@ const FAILURE_MESSAGES: Record<FailureReason, string> = {
  * - Runs the AudioContext at the device's own sample rate (Firefox refuses to connect a mic to any other)
  * - Falls back to `webkitAudioContext` when the unprefixed constructor is missing
  * - Handles AudioContext "interrupted" state (tab switch, lock screen on iOS)
- * - Surfaces a `needs-gesture` outcome when iOS Safari leaves the context suspended after resume()
+ * - Surfaces a `needs-gesture` outcome when autoplay rules leave the context suspended
+ * - Reports the context stopping or starting later on (a phone call, Siri) through onRunningChange
+ * - Reports a microphone that goes away mid-session (unplugged, permission revoked)
  * - Maps DOMException names to specific user-facing messages
  */
 export class AudioAnalyzer {
   private audioContext: AudioContext | null = null
   private analyser: AnalyserNode | null = null
   private source: MediaStreamAudioSourceNode | null = null
+  private rumbleFilter: BiquadFilterNode | null = null
   private stream: MediaStream | null = null
   private buffer: Float32Array<ArrayBuffer> | null = null
   private byteBuffer: Uint8Array<ArrayBuffer> | null = null // Fallback for older iOS Safari
   private useFloatData: boolean = true // false when getFloatTimeDomainData is unavailable
   private isInitialized = false
   private onError: (message: string) => void
+  private onRunningChange: (running: boolean) => void
 
-  // Adaptive noise floor
-  private noiseFloor: number = SIGNAL_THRESHOLD
-  private noiseFloorInitialized: boolean = false
-
-  constructor(onError: (message: string) => void) {
+  /**
+   * @param onError receives a user-facing message, during or after initialisation
+   * @param onRunningChange told when an initialised context starts or stops running
+   */
+  constructor(
+    onError: (message: string) => void,
+    onRunningChange: (running: boolean) => void = () => {},
+  ) {
     this.onError = onError
+    this.onRunningChange = onRunningChange
   }
 
   /**
@@ -105,7 +116,7 @@ export class AudioAnalyzer {
    *
    * Returns:
    * - "success" when the mic stream is live and the context is running
-   * - "needs-gesture" when the context is still suspended (iOS Safari without user gesture)
+   * - "needs-gesture" when the context is still suspended (no user gesture on the page yet)
    * - "error" when initialisation failed; an actionable message has been delivered via onError
    * - "cancelled" when cleanup() ran before initialisation finished
    */
@@ -139,12 +150,17 @@ export class AudioAnalyzer {
           return "error"
         }
         this.audioContext = created
+        created.onstatechange = () => {
+          if (this.audioContext !== created || !this.isInitialized) return
+          this.onRunningChange(created.state === "running")
+        }
       }
       context = this.audioContext
 
-      // 4. Try to resume — handles "suspended" (initial) and "interrupted" (tab switch / lock screen)
-      await this.tryResume()
-      if (this.audioContext !== context) return "cancelled"
+      // 4. Start resuming, but do not wait: on a first visit there has been no
+      // user gesture, so the promise stays pending and the microphone below
+      // would never be requested.
+      void this.tryResume()
 
       // 5. Request microphone with pitch-detection-friendly constraints
       if (!this.stream) {
@@ -164,6 +180,13 @@ export class AudioAnalyzer {
           return "cancelled"
         }
         this.stream = stream
+        // Fires when the device goes away or permission is revoked, not when
+        // cleanup() stops the track itself.
+        stream.getTracks().forEach((track) => {
+          track.onended = () => {
+            if (this.stream === stream) this.fail("microphone-disconnected")
+          }
+        })
       }
 
       // 6. Wire up the analyser
@@ -172,7 +195,11 @@ export class AudioAnalyzer {
       this.analyser.smoothingTimeConstant = 0 // Low smoothing for responsive pitch tracking
 
       this.source = context.createMediaStreamSource(this.stream)
-      this.source.connect(this.analyser)
+      this.rumbleFilter = context.createBiquadFilter()
+      this.rumbleFilter.type = "highpass"
+      this.rumbleFilter.frequency.value = RUMBLE_FILTER_HZ
+      this.source.connect(this.rumbleFilter)
+      this.rumbleFilter.connect(this.analyser)
 
       this.buffer = new Float32Array(this.analyser.fftSize)
 
@@ -189,9 +216,11 @@ export class AudioAnalyzer {
 
       this.isInitialized = true
 
-      // 8. iOS Safari: even after resume(), the context can stay suspended
-      // (or in iOS's non-standard "interrupted" state) without an in-gesture
-      // call. Surface that to the UI so it can prompt for a tap.
+      // 8. Resume again now the microphone is live: Firefox and Safari let a
+      // page that is capturing start audio without a gesture. If the context
+      // is still parked, surface that to the UI so it can prompt for a tap.
+      await this.tryResume()
+      if (this.audioContext !== context) return "cancelled"
       if (this.isSuspended()) {
         return "needs-gesture"
       }
@@ -274,19 +303,14 @@ export class AudioAnalyzer {
   }
 
   /**
-   * Attempt to resume the AudioContext. Swallows errors — the caller checks
-   * `state` afterwards to decide whether a user gesture is still required.
+   * Attempt to resume the AudioContext, from "suspended" (initial) or iOS's
+   * "interrupted" (tab switch, lock screen). Never throws and never waits long;
+   * the caller checks `state` afterwards to decide whether a user gesture is
+   * still required.
    */
   private async tryResume(): Promise<void> {
-    if (!this.audioContext) return
-    // iOS Safari adds an "interrupted" state that isn't in the standard typedef
-    const state = this.audioContext.state as string
-    if (state === "suspended" || state === "interrupted") {
-      try {
-        await this.audioContext.resume()
-      } catch {
-        // Resume failure is expected on iOS without a user gesture; UI handles it.
-      }
+    if (this.audioContext && this.isSuspended()) {
+      await resumeAudioContext(this.audioContext)
     }
   }
 
@@ -328,30 +352,6 @@ export class AudioAnalyzer {
   }
 
   /**
-   * Get the effective signal threshold, accounting for ambient noise.
-   * The threshold is max(hardMin, noiseFloor * multiplier), so it adapts
-   * to the environment — a quiet room gets a lower threshold (more sensitive),
-   * a noisy room gets a higher threshold (fewer false triggers).
-   */
-  getEffectiveThreshold(): number {
-    return Math.max(NOISE_FLOOR_MIN, this.noiseFloor * NOISE_FLOOR_MULTIPLIER)
-  }
-
-  /**
-   * Update the ambient noise floor estimate.
-   * Call this with the current RMS when no signal is detected (silence frames).
-   * Uses a slow EMA so it adapts gradually to changing environments.
-   */
-  updateNoiseFloor(rms: number): void {
-    if (!this.noiseFloorInitialized) {
-      this.noiseFloor = rms
-      this.noiseFloorInitialized = true
-    } else {
-      this.noiseFloor += NOISE_FLOOR_ALPHA * (rms - this.noiseFloor)
-    }
-  }
-
-  /**
    * Resume the AudioContext if it was suspended or interrupted.
    * Call this from a user-gesture handler (button click) on iOS Safari, or on
    * visibility change when the user returns to the tab.
@@ -359,9 +359,11 @@ export class AudioAnalyzer {
    * Returns true if the context is running after the call, false otherwise.
    */
   async resume(): Promise<boolean> {
-    if (!this.audioContext) return false
+    const context = this.audioContext
+    if (!context) return false
     await this.tryResume()
-    return this.audioContext.state === "running"
+    // cleanup() can run during the wait.
+    return this.audioContext === context && context.state === "running"
   }
 
   /**
@@ -370,6 +372,7 @@ export class AudioAnalyzer {
    */
   isSuspended(): boolean {
     if (!this.audioContext) return false
+    // iOS Safari adds an "interrupted" state that isn't in the standard typedef
     const state = this.audioContext.state as string
     return state === "suspended" || state === "interrupted"
   }
@@ -396,6 +399,10 @@ export class AudioAnalyzer {
     if (this.source) {
       this.source.disconnect()
       this.source = null
+    }
+    if (this.rumbleFilter) {
+      this.rumbleFilter.disconnect()
+      this.rumbleFilter = null
     }
 
     if (this.stream) {

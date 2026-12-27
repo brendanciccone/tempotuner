@@ -7,6 +7,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
 const mockGetUserMedia = vi.fn()
 const mockAudioContextResume = vi.fn().mockResolvedValue(undefined)
 const mockAudioContextClose = vi.fn().mockResolvedValue(undefined)
+const mockCreateBiquadFilter = () => ({ type: "", frequency: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() })
 const mockSourceConnect = vi.fn()
 const mockSourceDisconnect = vi.fn()
 const mockTrackStop = vi.fn()
@@ -30,6 +31,7 @@ const createMockAudioContext = (options: MockOptions = {}) => {
       smoothingTimeConstant: 0,
       getFloatTimeDomainData: mockGetFloatTimeDomainData,
     })
+    createBiquadFilter = mockCreateBiquadFilter
     createMediaStreamSource = () => ({
       connect: mockSourceConnect,
       disconnect: mockSourceDisconnect,
@@ -235,6 +237,7 @@ describe("AudioAnalyzer", () => {
         smoothingTimeConstant: 0,
         getFloatTimeDomainData: mockGetFloatTimeDomainData,
       })
+      createBiquadFilter = mockCreateBiquadFilter
       createMediaStreamSource = () => {
         if (this.sampleRate !== 48000) {
           throw new DOMException(
@@ -274,6 +277,7 @@ describe("AudioAnalyzer", () => {
         smoothingTimeConstant: 0,
         getFloatTimeDomainData: mockGetFloatTimeDomainData,
       })
+      createBiquadFilter = mockCreateBiquadFilter
       createMediaStreamSource = () => ({ connect: mockSourceConnect, disconnect: mockSourceDisconnect })
     }
     vi.stubGlobal("AudioContext", HighRateAudioContext)
@@ -353,24 +357,41 @@ describe("AudioAnalyzer", () => {
     expect(onError).not.toHaveBeenCalled()
   })
 
-  it("does not request the microphone when cleanup() runs during the initial resume", async () => {
+  it("asks for the microphone even though resume() never settles", async () => {
+    // Regression: without a user gesture Chrome, Firefox and Safari leave
+    // resume() pending instead of rejecting it. initialize() awaited it first,
+    // so a first visit never requested the microphone and the panel sat on
+    // "Requesting microphone access" for good.
+    mockAudioContextResume.mockImplementation(() => new Promise<void>(() => {}))
+    vi.stubGlobal("AudioContext", createMockAudioContext({ state: "suspended" }))
+
+    const analyzer = new AudioAnalyzer(vi.fn())
+
+    expect(await analyzer.initialize()).toBe("needs-gesture")
+    expect(mockGetUserMedia).toHaveBeenCalledTimes(1)
+
+    await analyzer.cleanup()
+    mockAudioContextResume.mockReset().mockResolvedValue(undefined)
+  })
+
+  it("returns 'cancelled' when cleanup() runs while the context is still resuming", async () => {
     let finishResume: () => void = () => {
       throw new Error("resume was not called")
     }
-    mockAudioContextResume.mockImplementationOnce(
-      () => new Promise<void>((resolve) => (finishResume = resolve)),
-    )
+    mockAudioContextResume
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (finishResume = resolve)))
     vi.stubGlobal("AudioContext", createMockAudioContext({ state: "suspended" }))
 
     const analyzer = new AudioAnalyzer(vi.fn())
     const pending = analyzer.initialize()
-    await vi.waitFor(() => expect(mockAudioContextResume).toHaveBeenCalled())
+    await vi.waitFor(() => expect(mockAudioContextResume).toHaveBeenCalledTimes(2))
 
     await analyzer.cleanup()
     finishResume()
 
     expect(await pending).toBe("cancelled")
-    expect(mockGetUserMedia).not.toHaveBeenCalled()
+    expect(mockTrackStop).toHaveBeenCalledTimes(1)
   })
 
   it("returns 'needs-gesture' when the AudioContext stays suspended after resume()", async () => {
@@ -457,6 +478,7 @@ describe("AudioAnalyzer", () => {
           smoothingTimeConstant: 0,
           getFloatTimeDomainData: mockGetFloatTimeDomainData,
         })
+        createBiquadFilter = mockCreateBiquadFilter
         createMediaStreamSource = () => ({
           connect: mockSourceConnect,
           disconnect: mockSourceDisconnect,
@@ -471,6 +493,29 @@ describe("AudioAnalyzer", () => {
 
     expect(initResult).toBe("success")
     expect(analyzer.isSuspended()).toBe(false)
+
+    await analyzer.cleanup()
+  })
+
+  it("listens through a filter that takes out the rumble below the lowest note", async () => {
+    const filter = { type: "", frequency: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() }
+    const analyser = { fftSize: 0, smoothingTimeConstant: 0, getFloatTimeDomainData: mockGetFloatTimeDomainData }
+    const BaseContext = createMockAudioContext()
+    vi.stubGlobal(
+      "AudioContext",
+      class extends BaseContext {
+        createBiquadFilter = () => filter
+        createAnalyser = () => analyser
+      },
+    )
+    const analyzer = new AudioAnalyzer(vi.fn())
+    await analyzer.initialize()
+
+    expect(filter.type).toBe("highpass")
+    expect(filter.frequency.value).toBeGreaterThan(15)
+    expect(filter.frequency.value).toBeLessThan(27)
+    expect(mockSourceConnect).toHaveBeenCalledExactlyOnceWith(filter)
+    expect(filter.connect).toHaveBeenCalledExactlyOnceWith(analyser)
 
     await analyzer.cleanup()
   })
@@ -515,6 +560,18 @@ describe("AudioAnalyzer", () => {
     await analyzer.cleanup()
   })
 
+  it("resume() returns false when cleanup() runs during its wait", async () => {
+    vi.stubGlobal("AudioContext", createMockAudioContext({ state: "suspended" }))
+    const analyzer = new AudioAnalyzer(vi.fn())
+    await analyzer.initialize()
+
+    mockAudioContextResume.mockImplementationOnce(() => new Promise<void>(() => {}))
+    const pending = analyzer.resume()
+    await analyzer.cleanup()
+
+    await expect(pending).resolves.toBe(false)
+  })
+
   it("resume() returns false when called before initialize()", async () => {
     const onError = vi.fn()
     const analyzer = new AudioAnalyzer(onError)
@@ -547,6 +604,7 @@ describe("AudioAnalyzer", () => {
         smoothingTimeConstant: 0,
         getFloatTimeDomainData: mockGetFloatTimeDomainData,
       })
+      createBiquadFilter = mockCreateBiquadFilter
       createMediaStreamSource = () => ({
         connect: mockSourceConnect,
         disconnect: mockSourceDisconnect,
@@ -596,6 +654,20 @@ import { NoteDetector } from "@/utils/note-detector"
 import { DEFAULT_A4_FREQ } from "@/utils/note-utils"
 
 describe("NoteDetector", () => {
+  it("does not take a sliding pitch, such as speech, for a first note", () => {
+    const detector = new NoteDetector()
+    // A fifth over ten readings: 70 cents a step.
+    for (let i = 0; i < 10; i++) {
+      expect(detector.detectNote(150 * 2 ** ((i * 70) / 1200), 440, false)).toBeNull()
+    }
+  })
+
+  it("shows a first note after four steady readings", () => {
+    const detector = new NoteDetector()
+    const readings = [110, 110.4, 109.8, 110.1].map((hz) => detector.detectNote(hz, 440, false)?.note ?? null)
+    expect(readings).toEqual([null, null, null, "A2"])
+  })
+
   it("returns null for invalid frequency", () => {
     const detector = new NoteDetector()
     expect(detector.detectNote(0, DEFAULT_A4_FREQ, false)).toBeNull()

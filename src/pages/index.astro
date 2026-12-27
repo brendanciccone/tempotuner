@@ -1,6 +1,6 @@
 ---
 import App from "@/components/app"
-import ConsoleLayout from "../layouts/console-layout.astro"
+import PageLayout from "../layouts/page-layout.astro"
 
 // client:load server-renders the island into the HTML and hydrates it straight
 // away. Nothing in the tree reads browser APIs during render (audio and the mic
@@ -14,7 +14,12 @@ import ConsoleLayout from "../layouts/console-layout.astro"
 const canonicalUrl = new URL("/", Astro.site)
 ---
 
-<ConsoleLayout>
+<PageLayout>
   <link slot="head" rel="canonical" href={canonicalUrl.href} />
+  <noscript>
+    <p class="bg-panel-mustard px-4 py-3 text-center text-print forced-colors:text-[Canvas]">
+      TempoTuner needs JavaScript to hear your instrument and keep time. Turn it on and reload.
+    </p>
+  </noscript>
   <App client:load />
-</ConsoleLayout>
+</PageLayout>

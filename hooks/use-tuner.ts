@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { AudioAnalyzer } from "@/utils/audio-analyzer"
 import { NoteDetector } from "@/utils/note-detector"
 import { getRMS, MAX_FREQUENCY, PITCH_SEARCH_FLOOR } from "@/utils/audio-processing"
-import { DEFAULT_A4_FREQ } from "@/utils/note-utils"
+import { DEFAULT_A4_FREQ, MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
+import { SteadyBackground } from "@/utils/steady-background"
 
 // Timing constants
 const SIGNAL_HOLD_TIME = 600 // ms to hold display after signal drops (longer hold feels less jumpy)
@@ -22,7 +23,7 @@ export interface TunerState {
   showOctave: boolean
   referenceFreq: number
   isNoteLocked: boolean
-  /** True when the AudioContext is suspended and needs a user-gesture resume (typical on iOS Safari). */
+  /** True when the AudioContext is suspended and needs a user-gesture resume. */
   needsUserGesture: boolean
   /** True while initial mic permission request is in flight. */
   isInitializing: boolean
@@ -33,7 +34,7 @@ export interface TunerActions {
   toggleOctaveDisplay: () => void
   adjustReferenceFreq: (increment: number) => void
   resetReferenceFreq: () => void
-  /** Resume a suspended AudioContext (call from a click handler on iOS Safari). */
+  /** Resume a suspended AudioContext (call from a click handler). */
   startWithGesture: () => Promise<void>
   /** Retry initialisation after a permission error or other failure. */
   retry: () => Promise<void>
@@ -70,9 +71,9 @@ export function useTuner(): [TunerState, TunerActions] {
   // Refs for audio processing (don't trigger re-renders)
   const audioAnalyzerRef = useRef<AudioAnalyzer | null>(null)
   const noteDetectorRef = useRef<NoteDetector | null>(null)
+  const backgroundRef = useRef<SteadyBackground | null>(null)
   const analysisIntervalRef = useRef<number | null>(null)
   const signalHoldTimerRef = useRef<number | null>(null)
-  const lastSignalTimeRef = useRef<number>(0)
   const signalDetectedRef = useRef(false)
   const isUnmountedRef = useRef(false)
   // Bumped by every retry so an earlier one still waiting on close() can tell
@@ -125,52 +126,50 @@ export function useTuner(): [TunerState, TunerActions] {
     const buffer = audioAnalyzerRef.current.getAudioData()
     if (!buffer) return
 
-    const rms = getRMS(buffer)
-    const threshold = audioAnalyzerRef.current.getEffectiveThreshold()
-    const hasSignal = rms > threshold
+    const frequency = audioAnalyzerRef.current.detectPitch(buffer)
+    // The floor is half a semitone under A0, not A0 itself: a flat A0 is
+    // still A0, and cutting at exactly 27.5Hz dropped it.
+    const isPitched = frequency >= PITCH_SEARCH_FLOOR && frequency < MAX_FREQUENCY
 
-    if (hasSignal) {
-      lastSignalTimeRef.current = Date.now()
+    backgroundRef.current ??= new SteadyBackground()
+    const isBackground = backgroundRef.current.absorbs(getRMS(buffer), isPitched ? frequency : 0)
 
+    // How loud the frame is does not matter, only that it holds a clear pitch:
+    // a quiet guitar and a loud one are equally worth reading.
+    if (isPitched && !isBackground) {
       if (signalHoldTimerRef.current) {
         window.clearTimeout(signalHoldTimerRef.current)
         signalHoldTimerRef.current = null
       }
 
-      const frequency = audioAnalyzerRef.current.detectPitch(buffer)
+      const noteInfo = noteDetectorRef.current.detectNote(
+        frequency,
+        referenceFreqRef.current,
+        useFlatsRef.current
+      )
 
-      // The floor is half a semitone under A0, not A0 itself: a flat A0 is
-      // still A0, and cutting at exactly 27.5Hz dropped it.
-      if (frequency >= PITCH_SEARCH_FLOOR && frequency < MAX_FREQUENCY) {
-        const noteInfo = noteDetectorRef.current.detectNote(
-          frequency,
-          referenceFreqRef.current,
-          useFlatsRef.current
-        )
-
-        if (noteInfo) {
-          signalDetectedRef.current = true
-          setSignalDetected(true)
-          setCurrentFrequency(frequency)
-          setDisplayFrequency(noteInfo.smoothedFrequency)
-          setCurrentNote(noteInfo.note)
-          setCurrentNoteWithoutOctave(noteInfo.noteName)
-          setCurrentOctave(noteInfo.octave)
-          setCents(noteInfo.cents)
-          setTuningStatus(noteInfo.tuningStatus)
-          setIsNoteLocked(noteInfo.isLocked)
-        }
+      if (noteInfo) {
+        signalDetectedRef.current = true
+        setSignalDetected(true)
+        setCurrentFrequency(frequency)
+        setDisplayFrequency(noteInfo.smoothedFrequency)
+        setCurrentNote(noteInfo.note)
+        setCurrentNoteWithoutOctave(noteInfo.noteName)
+        setCurrentOctave(noteInfo.octave)
+        setCents(noteInfo.cents)
+        setTuningStatus(noteInfo.tuningStatus)
+        setIsNoteLocked(noteInfo.isLocked)
       }
-    } else {
-      // No signal — feed RMS to noise floor tracker so it adapts to ambient noise
-      audioAnalyzerRef.current.updateNoiseFloor(rms)
-
-      if (!signalHoldTimerRef.current && signalDetectedRef.current) {
+    } else if (signalDetectedRef.current) {
+      if (!signalHoldTimerRef.current) {
         signalHoldTimerRef.current = window.setTimeout(() => {
           resetDisplay()
           signalHoldTimerRef.current = null
         }, SIGNAL_HOLD_TIME)
       }
+    } else {
+      // Nothing on the panel yet: a new note has to be unbroken to get there.
+      noteDetectorRef.current.reset()
     }
   }, [resetDisplay])
 
@@ -196,6 +195,7 @@ export function useTuner(): [TunerState, TunerActions] {
       window.clearTimeout(signalHoldTimerRef.current)
       signalHoldTimerRef.current = null
     }
+    backgroundRef.current?.pause()
   }, [])
 
   /**
@@ -211,6 +211,8 @@ export function useTuner(): [TunerState, TunerActions] {
     // Reset the note detector so a stale frequency buffer / locked note from a
     // previous session doesn't bias the first reading after a retry.
     noteDetectorRef.current?.reset()
+    // The next microphone may be another one, with its own hum.
+    backgroundRef.current = null
 
     const analyzer = audioAnalyzerRef.current
     audioAnalyzerRef.current = null
@@ -221,14 +223,38 @@ export function useTuner(): [TunerState, TunerActions] {
   }, [stopAnalysisLoop])
 
   /**
+   * The context started or stopped by itself: a phone call or Siri interrupts
+   * it on iOS, and a slow device can start it after the resume timeout. While
+   * it is stopped the analyser repeats its last frame, so the reading is
+   * cleared rather than left frozen on the panel.
+   */
+  const handleRunningChange = useCallback(
+    (running: boolean) => {
+      if (isUnmountedRef.current) return
+      setNeedsUserGesture(!running)
+      if (running) {
+        startAnalysisLoop()
+      } else {
+        stopAnalysisLoop()
+        resetDisplay()
+      }
+    },
+    [startAnalysisLoop, stopAnalysisLoop, resetDisplay],
+  )
+
+  /**
    * Initialise the analyzer + detector and start the analysis loop based on the result.
    * Used by the mount effect and the retry action.
    */
   const initialise = useCallback(async () => {
     if (!audioAnalyzerRef.current) {
       audioAnalyzerRef.current = new AudioAnalyzer((message) => {
-        if (!isUnmountedRef.current) setError(message)
-      })
+        if (isUnmountedRef.current) return
+        setError(message)
+        // The microphone can also fail mid-session, with a note on the panel.
+        stopAnalysisLoop()
+        resetDisplay()
+      }, handleRunningChange)
     }
     if (!noteDetectorRef.current) {
       noteDetectorRef.current = new NoteDetector()
@@ -248,11 +274,11 @@ export function useTuner(): [TunerState, TunerActions] {
       setNeedsUserGesture(true)
     }
     // "error" — message already delivered through the onError callback
-  }, [startAnalysisLoop])
+  }, [startAnalysisLoop, stopAnalysisLoop, resetDisplay, handleRunningChange])
 
   /**
    * Resume a suspended AudioContext from inside a user-gesture handler.
-   * Required by iOS Safari when the page loads without prior interaction.
+   * Required when the page loads without prior interaction.
    */
   const startWithGesture = useCallback(async () => {
     if (!audioAnalyzerRef.current) {
@@ -353,7 +379,7 @@ export function useTuner(): [TunerState, TunerActions] {
 
   const adjustReferenceFreq = useCallback((increment: number) => {
     setReferenceFreq((prev) => {
-      const newFreq = Math.min(460, Math.max(420, prev + increment))
+      const newFreq = Math.min(MAX_A4_FREQ, Math.max(MIN_A4_FREQ, prev + increment))
       return Number.parseFloat(newFreq.toFixed(1))
     })
   }, [])

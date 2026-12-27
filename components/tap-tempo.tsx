@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent } from "react"
-import { Card, CardContent } from "@/components/ui/card"
 import { Metronome } from "@/components/metronome"
-import { cn } from "@/lib/utils"
+import { Section } from "@/components/ui/section"
+import { SegmentDisplay } from "@/components/ui/segment-display"
 
 // Anything that owns its own Enter/Space activation. Module scope: it is frozen
 // config, and inside the component it would be rebuilt every render and read by
@@ -220,72 +220,46 @@ export default function TapTempo() {
     // ~30 times a second. Cancelling the repeated keydown cancels that click.
     if (e.repeat) e.preventDefault()
   }
-  const isLit = isAnimating || isDownbeat
+  const readout = bpm === null ? "---" : String(bpm)
 
   return (
-    <Card className="w-full overflow-hidden pt-0">
-      {/* Full-width inverse strip — the machine's own heading for the region. */}
-      <div className="bg-fill text-on-fill text-center py-1 px-4 uppercase tracking-display">
-        Tap Tempo
-      </div>
-      <CardContent className="p-4 sm:p-6">
-        <div className="flex flex-col items-center w-full">
-          {/* BPM Readout — the largest thing on the panel and the only bright
-              value in its region. */}
-          <div className="text-center w-full mb-6">
-            <div className="inline-block bg-fill text-on-fill px-3 py-[3px] text-sm uppercase tracking-display">
-              Beats Per Minute
-            </div>
-            <div
-              className={cn(
-                "text-6xl sm:text-7xl tabular-nums select-none tracking-display mt-2",
-                bpm === null ? "text-ink-faint text-glow-none" : "text-ink-bright text-glow",
-              )}
-            >
-              {bpm !== null ? bpm : "---"}
-            </div>
+    <div className="grid gap-6 split:grid-cols-2">
+      <Section title="Tap tempo" tone="red">
+        <div className="flex flex-1 flex-col gap-4">
+          <div className="lens flex items-baseline justify-between gap-4 px-5 py-4" data-testid="bpm-readout">
+            <SegmentDisplay value={readout.padStart(3)} className="h-20 narrow:h-16 sm:h-24" />
+            <span className="sr-only">{readout}</span>
+            <span className="text-lg leading-0 font-semibold">BPM</span>
           </div>
 
-          {/* The gloved-finger touch pad: a box, with the label parked top-left.
-              A real <button>, so focus, activation and disabled semantics are
-              the browser's. Its keyboard activation arrives here as a click —
-              the window listener above deliberately steps aside for it, because
-              handling the keydown too counted one Enter as two taps a zero
-              interval apart and read 346 BPM for a 120 BPM input. */}
+          {/* A real <button>, so focus and activation are the browser's. Its
+              keyboard activation arrives as a click, which the window listener
+              above steps aside for: handling the keydown too counted one Enter
+              as two taps. */}
           <button
             type="button"
-            className={cn(
-              "ac-lamp w-full mb-6 min-h-[96px] flex items-start rounded-lg border-2 px-4 py-3 text-left text-xl uppercase tracking-display cursor-pointer select-none",
-              isLit
-                ? "bg-fill text-on-fill border-fill box-glow"
-                : "bg-transparent text-ink border-stroke text-glow",
-              "focus:outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-ink-dim focus-visible:outline-offset-[3px]",
-            )}
+            className="pad flex min-h-32 flex-1 cursor-pointer flex-col items-center justify-center select-none"
             ref={padRef}
             onPointerDown={handlePadPointerDown}
             onPointerUp={handlePadPointerUp}
             onPointerCancel={handlePadPointerCancel}
             onClick={handlePadClick}
             onKeyDown={handlePadKeyDown}
-            data-lit={isLit}
+            data-lit={isAnimating || isDownbeat}
             aria-label="Tap to set tempo"
           >
-            <span className="pointer-events-none">Tap</span>
+            <span className="pointer-events-none text-3xl font-semibold">Tap</span>
+            <span className="pointer-events-none text-base pointer-coarse:hidden">or press any key</span>
           </button>
-
-          {/* Metronome Section */}
-          <div className="w-full">
-            <Metronome
-              bpm={bpm ?? DEFAULT_BPM}
-              onBpmChange={(newBpm) => {
-                // Set our tap tempo BPM without any limits
-                setBpm(newBpm)
-              }}
-              onStateChange={handleMetronomeStateChange}
-            />
-          </div>
         </div>
-      </CardContent>
-    </Card>
+      </Section>
+
+      <Metronome
+        bpm={bpm ?? DEFAULT_BPM}
+        // Any BPM is accepted here; the metronome clamps what it plays.
+        onBpmChange={setBpm}
+        onStateChange={handleMetronomeStateChange}
+      />
+    </div>
   )
 }
