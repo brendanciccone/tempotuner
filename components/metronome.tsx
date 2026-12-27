@@ -43,7 +43,6 @@ interface MetronomeProps {
   /** The tempo on the panel. Can sit outside the playable range (tap tempo). */
   bpm: number
   onBpmChange: (bpm: number) => void
-  onStateChange?: (isPlaying: boolean, currentBeat: number) => void
 }
 
 /**
@@ -90,7 +89,7 @@ const clicksPerBeatName = (clicks: ClicksPerBeat) => (clicks === 1 ? "1 click pe
 
 const TEMPO_MARKS = [40, 80, 120, 160, 200, 240] as const
 
-export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: MetronomeProps) {
+export function Metronome({ bpm: displayBpm, onBpmChange }: MetronomeProps) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentBeat, setCurrentBeat] = useState(NO_BEAT)
   const [timeSignature, setTimeSignature] = useSetting("timeSignature")
@@ -197,15 +196,6 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     isCompoundMeterRef.current = meter.isCompoundMeter
   }, [timeSignature])
 
-  // Notify parent component of state changes
-  useEffect(() => {
-    if (onStateChange) {
-      // Only report a beat while running; a stopped metronome reports NO_BEAT
-      // so parents do not hold a stale beat lit.
-      onStateChange(isPlaying, isPlaying ? currentBeat : NO_BEAT)
-    }
-  }, [isPlaying, currentBeat, onStateChange])
-
   const getOrCreateAudioContext = (): AudioContext | null => {
     if (audioContextRef.current) return audioContextRef.current
 
@@ -285,11 +275,18 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
       )
     }
 
-    const missed = missedClicks(
-      nextNoteTimeRef.current,
-      audioContext.currentTime,
-      secondsPerBeat / clicksInBeatRef.current,
-    )
+    const countMissed = () =>
+      missedClicks(nextNoteTimeRef.current, audioContext.currentTime, secondsPerBeat / clicksInBeatRef.current)
+
+    // A new split starts on the next beat, even one that was slept through, so
+    // the clicks missed after that beat are counted off in the new split.
+    let missed = countMissed()
+    const clicksToNextBeat = (clicksInBeatRef.current - positionRef.current.click) % clicksInBeatRef.current
+    if (missed > 0 && missed >= clicksToNextBeat) {
+      moveOn(clicksToNextBeat)
+      clicksInBeatRef.current = clicksPerBeatRef.current
+      missed = countMissed()
+    }
     if (missed > 0) moveOn(missed)
 
     while (nextNoteTimeRef.current < horizon) {

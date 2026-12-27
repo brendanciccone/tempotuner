@@ -171,6 +171,20 @@ describe("useReferenceTone", () => {
     expect(result.current.playingNote).toBeNull()
   })
 
+  it("hears a phone call that comes just after its own parking", async () => {
+    const { result } = renderHook(() => useReferenceTone(440))
+    await press(() => result.current.toggleTone(A, true))
+    await press(() => result.current.toggleTone(A, true))
+    await act(() => vi.advanceTimersByTimeAsync(205))
+    const [context] = MockAudioContext.instances
+    expect(context.suspend).toHaveBeenCalledTimes(1)
+
+    await press(() => result.current.toggleTone(LOW_E, true))
+    expect(result.current.playingNote).toBe("E2")
+    await act(async () => context.setState("interrupted"))
+    expect(result.current.playingNote).toBeNull()
+  })
+
   it("gives a low string the harmonics a phone speaker can play", async () => {
     const { result } = renderHook(() => useReferenceTone(440))
     await press(() => result.current.toggleTone(INSTRUMENTS.bass.strings[0], true))

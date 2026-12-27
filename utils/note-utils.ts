@@ -7,21 +7,31 @@ export const DEFAULT_A4_FREQ = 440.0
 export const MIN_A4_FREQ = 420
 export const MAX_A4_FREQ = 460
 
+/** How close a note has to come to be in tune, in cents either side. */
+export const IN_TUNE_CENTS = 3
 /**
- * Half-width of the in-tune window, in cents. Exported because the tuning
- * meter has to draw its target zone from the same number the classifier
- * decides with — when the two drifted apart, the needle could sit inside the
- * lit zone while the panel read "sharp".
+ * How far it can then drift and still be in tune. A plucked string wavers by a
+ * cent or so, and with one edge the panel would flicker on it.
  */
-export const IN_TUNE_CENTS = 5
+export const STAYS_IN_TUNE_CENTS = 5
 
 /** Cents at the far edges of the meter, so the scale labels stay honest. */
 export const METER_RANGE_CENTS = 50
 
 export type TuningStatus = "flat" | "sharp" | "in-tune"
 
-export const tuningStatusOf = (cents: number): TuningStatus =>
-  cents < -IN_TUNE_CENTS ? "flat" : cents > IN_TUNE_CENTS ? "sharp" : "in-tune"
+/**
+ * Half-width of the in-tune window as it stands, in cents. The meter draws its
+ * zone from this too: when the two drifted apart, the needle could sit inside
+ * the lit zone while the panel read "sharp".
+ *
+ * @param current the status on the panel, if the note is already there
+ */
+export const inTuneWindow = (current: TuningStatus | null = null): number =>
+  current === "in-tune" ? STAYS_IN_TUNE_CENTS : IN_TUNE_CENTS
+
+export const tuningStatusOf = (cents: number, current: TuningStatus | null = null): TuningStatus =>
+  Math.abs(cents) <= inTuneWindow(current) ? "in-tune" : cents < 0 ? "flat" : "sharp"
 
 export interface NoteInfo {
   note: string

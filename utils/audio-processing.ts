@@ -315,7 +315,7 @@ export const isFrequencyConsistent = (
  * Calculate cents between a detected frequency and a target note frequency
  */
 export const centsFromFrequencies = (detected: number, target: number): number => {
-  return Math.round(1200 * Math.log2(detected / target))
+  return 1200 * Math.log2(detected / target)
 }
 
 /**

@@ -278,6 +278,36 @@ describe("detectPitchYIN", () => {
     expect(Math.abs(centsBetween(detected, 110))).toBeLessThan(1)
   })
 
+  // Two strings together repeat over a longer period than either, and the dip
+  // there is the deeper one: picking by depth read an open A over a ringing E as A1.
+  it.each([
+    ["A2 over E2", 110, 82.41],
+    ["G3 over D3", 196, 146.83],
+    ["E4 over B3", 329.63, 246.94],
+  ])("reads the string just plucked while another still rings: %s", (_, frequency, ringing) => {
+    const harmonics = [0.5, 0.33, 0.25]
+    const older = tone(ringing, { amplitude: 0.025, harmonics })
+    const both = tone(frequency, { amplitude: 0.1, harmonics }).map((sample, i) => sample + older[i])
+    expect(Math.abs(centsBetween(detectPitchYIN(both, SAMPLE_RATE), frequency))).toBeLessThan(20)
+  })
+
+  // At a Bluetooth headset's 16kHz a few notes from D#7 up read an octave low:
+  // their period is six samples or fewer.
+  it.each([
+    [16000, 98],
+    [44100, 108],
+    [48000, 108],
+    [96000, 108],
+  ])("reads every semitone of a bright tone in its own octave at %d Hz", (rate, highest) => {
+    const length = analysisFrameSize(rate)
+    for (let midi = 21; midi <= highest; midi++) {
+      const frequency = 440 * 2 ** ((midi - 69) / 12)
+      const harmonics = [1 / 2, 1 / 3, 1 / 4, 1 / 5].filter((_, i) => (i + 2) * frequency < rate / 2)
+      const detected = detectPitchYIN(tone(frequency, { sampleRate: rate, length, amplitude: 0.1, harmonics }), rate)
+      expect(Math.abs(centsBetween(detected, frequency)), `${frequency.toFixed(1)} Hz read ${detected.toFixed(1)}`).toBeLessThan(50)
+    }
+  })
+
   it("reads correctly at a 48kHz device rate", () => {
     // The AudioContext now runs at the device's own rate, which is 48kHz on
     // most hardware, so detection cannot assume 44.1kHz.
