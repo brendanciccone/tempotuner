@@ -70,6 +70,8 @@
     @slot;
   }
 }
+/* Two columns with the height to line them up. */
+@custom-variant roomy (@media (min-width: 48rem) and (min-height: 480.02px));
 /* An upright tablet, as on a music stand. */
 @custom-variant tablet (@media (min-width: 48rem) and (max-width: 63.99rem) and (orientation: portrait));
 
@@ -367,6 +369,23 @@
 
   .lamp-blink::after {
     animation: lamp-blink 1s steps(1) infinite;
+  }
+
+  .lamp-arrow {
+    fill: var(--led-core);
+    stroke: #1a1714;
+    stroke-width: 4;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    filter: drop-shadow(0 0 3px rgba(255, 92, 61, 0.8)) drop-shadow(0 0 8px rgba(255, 72, 40, 0.7));
+  }
+
+  .lamp-tick {
+    fill: none;
+    stroke: #0d2b14;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   /* --- Moulded controls --------------------------------------------------- */
@@ -707,8 +726,17 @@
   }
 
   .segments-lit,
-  .sign-lit {
+  .sign-lit,
+  .lamp-arrow {
     filter: none;
+  }
+
+  .lamp-arrow {
+    stroke: none;
+  }
+
+  .lamp-tick {
+    stroke: HighlightText;
   }
 
   .screw,

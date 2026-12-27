@@ -29,7 +29,9 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - `src/styles/globals.css`: the Studio Rack theme, a retro audio plugin window. It holds the design tokens, the moulded parts (`unit`, `band`, `plate`, `lens`, `bezel`, `dial`, `lamp`, `key`, `pad`, `step`, `knob`) and the Windows High Contrast mapping.
 - `components/`: `app.tsx` (the island), `unit.tsx` (the case every page sits in), `wordmark.tsx` (the logo), the tuner, tap tempo and metronome, and `ui/` (shadcn-style Radix primitives, configured in `components.json`, plus the knob and the LED segment display).
 - `hooks/use-tuner.ts` and `utils/`: microphone capture, YIN pitch detection, FFT, note math and metronome timing.
-- `tests/unit/`, `tests/integration/` (the sitemap endpoint and the built stylesheet) and `tests/security/` (dependency floors). Imports use the `@/` alias for the repo root.
+- `utils/settings.ts`: the settings kept in `localStorage`, each checked as it is read. Components use them through `hooks/use-setting.ts`, which renders the defaults first so hydration matches the prerendered page. A new setting also goes in the privacy page.
+- `utils/instruments.ts`: the open strings of each instrument. The tuner reads against them, and `utils/reference-tone.ts` plays them.
+- `tests/unit/`, `tests/integration/` (the sitemap endpoint and the built stylesheet) and `tests/security/` (dependency floors). `tests/helpers/` has what several suites share. Imports use the `@/` alias for the repo root.
 - `public/`: icons, `og-image.png`, `manifest.webmanifest`, `robots.txt` and `_headers`.
 - `pnpm-workspace.yaml`: every pnpm setting. Each override names its advisory and when it can go.
 - `DEPLOY.md`: the Cloudflare side in detail.
@@ -41,7 +43,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - Style with Tailwind classes and the tokens in `globals.css`, merged with `cn()` from `lib/utils.ts`. Colour is wiring: red is live or the downbeat, green is in tune, and text or shape always says the same thing. A new colour token also needs a value in the `forced-colors` block; `tests/unit/theme.test.ts` checks that and the contrast.
 - Keep the README short: what the app is, screenshots, features, browser support and how to run it. It has no changelog and no test counts; commit messages and PRs hold that history, and deeper detail goes in this file or DEPLOY.md.
 - Docs (README, DEPLOY.md, this file) use no em or en dashes.
-- Keep `src/pages/privacy.astro` true: it says no audio leaves the device, nothing is saved and no cookies are set. Update it and its date if that changes.
+- Keep `src/pages/privacy.astro` true: it says no audio leaves the device, the settings are saved only in the browser and no cookies are set. Update it and its date if that changes.
 
 ## Gotchas
 
@@ -50,8 +52,9 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - The build downloads Barlow Semi Condensed from Google Fonts and self-hosts it under `/_astro/fonts/`, so a build needs network access to `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
 - The production URL is written in two places: `site` in `astro.config.mjs` (OpenGraph tags, the canonical link and the sitemap) and the `Sitemap:` line in `public/robots.txt`. Change both together.
 - `BROWSER_TARGETS` in `astro.config.mjs` sets the oldest supported browsers for the JavaScript and the CSS, and `tests/integration/browser-support.test.ts` checks the built stylesheet. Tailwind's own optimizer stays off because its targets are fixed and newer.
-- The build flattens Tailwind's cascade layers with `@csstools/postcss-cascade-layers`, because browsers from before spring 2022 skip layered rules whole. For the same reason, don't use Tailwind's `translate-*`, `rotate-*`, `scale-*` or `aspect-*` classes: use `transform` and an explicit width and height. Don't use its `max-*` variants either, which build to a media query those browsers ignore: use the `narrow`, `short`, `split` and `tablet` variants in `globals.css`.
+- The build flattens Tailwind's cascade layers with `@csstools/postcss-cascade-layers`, because browsers from before spring 2022 skip layered rules whole. For the same reason, don't use Tailwind's `translate-*`, `rotate-*`, `scale-*` or `aspect-*` classes: use `transform` and an explicit width and height. Don't use its `max-*` variants either, which build to a media query those browsers ignore: use the `narrow`, `short`, `split`, `roomy` and `tablet` variants in `globals.css`.
 - Without a user gesture, `AudioContext.resume()` stays pending instead of rejecting. Use `resumeAudioContext()` from `utils/audio-context.ts`, never a bare `await context.resume()`.
+- On an iPhone, setting the audio session to `playback` ends microphone capture. Only the metronome, and a reference tone with the microphone off, may set it (`utils/audio-session.ts`).
 - Never gate the tuner on loudness. Automatic gain is off, so a guitar half a metre from a phone is very quiet; how clear the pitch is decides (`detectPitchYIN`), and `utils/steady-background.ts` drops steady hum.
 - `.astro` files are not linted: eslint-plugin-astro releases that understand Astro 7 need ESLint 10. `astro check` still type-checks them.
 - Astro 7.4 needs Node 22.23.4 or later. `.node-version` is `24`.

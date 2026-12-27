@@ -1,4 +1,5 @@
-import { findClosestNote, type NoteInfo } from "@/utils/note-utils"
+import { findTarget, type InstrumentId } from "@/utils/instruments"
+import { tuningStatusOf, type NoteInfo, type TuningStatus } from "@/utils/note-utils"
 import {
   getMedianFrequency,
   isFrequencyConsistent,
@@ -14,7 +15,7 @@ export interface NoteDetectionResult {
   frequency: number
   smoothedFrequency: number
   cents: number
-  tuningStatus: "flat" | "sharp" | "in-tune"
+  tuningStatus: TuningStatus
   confidence: number
   isLocked: boolean
 }
@@ -77,7 +78,12 @@ export class NoteDetector {
     return EMA_ALPHA_SLOW + t * (EMA_ALPHA_FAST - EMA_ALPHA_SLOW)
   }
 
-  detectNote(frequency: number, referenceFreq: number, useFlats: boolean): NoteDetectionResult | null {
+  detectNote(
+    frequency: number,
+    referenceFreq: number,
+    useFlats: boolean,
+    instrument: InstrumentId = "any",
+  ): NoteDetectionResult | null {
     if (frequency <= 0) return null
 
     const now = Date.now()
@@ -133,7 +139,7 @@ export class NoteDetector {
     const medianFrequency = getMedianFrequency(this.frequencyBuffer)
 
     // Determine the note from median frequency
-    const noteInfo = findClosestNote(medianFrequency, referenceFreq, useFlats)
+    const noteInfo = findTarget(medianFrequency, referenceFreq, useFlats, instrument, this.lastValidNoteInfo?.note)
 
     // Confidence based on buffer fill
     const confidence = this.frequencyBuffer.length / this.bufferSize
@@ -192,8 +198,7 @@ export class NoteDetector {
     }
 
     const displayCents = Math.round(this.smoothedCents)
-    const tuningStatus: "flat" | "sharp" | "in-tune" =
-      displayCents < -5 ? "flat" : displayCents > 5 ? "sharp" : "in-tune"
+    const tuningStatus = tuningStatusOf(displayCents)
 
     return {
       ...lockedNote,
@@ -227,8 +232,7 @@ export class NoteDetector {
     }
 
     const displayCents = Math.round(this.smoothedCents)
-    const tuningStatus: "flat" | "sharp" | "in-tune" =
-      displayCents < -5 ? "flat" : displayCents > 5 ? "sharp" : "in-tune"
+    const tuningStatus = tuningStatusOf(displayCents)
 
     return {
       ...lockedNote,

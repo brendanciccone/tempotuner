@@ -5,7 +5,7 @@ import PageLayout from "../layouts/page-layout.astro"
 // Linked from the panel's footer but kept out of search and the sitemap. Every
 // line is a claim about what the app does: change it, and the date, if the app
 // starts saving, sending or measuring anything.
-const EFFECTIVE = { iso: "2026-12-24", text: "December 24, 2026" }
+const EFFECTIVE = { iso: "2026-12-26", text: "December 26, 2026" }
 
 const HEADING = "mt-7 mb-1.5 text-xl font-semibold"
 ---
@@ -28,7 +28,12 @@ const HEADING = "mt-7 mb-1.5 text-xl font-semibold"
 
       <h2 class={HEADING}>What we collect</h2>
       <p>
-        TempoTuner has no accounts, forms or ads. It sets no cookies and does not save your settings.
+        TempoTuner has no accounts, forms or ads, and it sets no cookies.
+      </p>
+      <p class="mt-3">
+        It remembers your settings: the A4 reference, sharps or flats, the octave display, the instrument, the tempo, the
+        time signature and the clicks per beat. They are saved in your browser on this device and are never sent to us.
+        Clearing the site's data in your browser removes them.
       </p>
       <p class="mt-3">
         Cloudflare hosts the app. Like any web host, it handles your IP address, browser type and the pages you ask for,

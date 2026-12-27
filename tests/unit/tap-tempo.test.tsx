@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import TapTempo from "@/components/tap-tempo"
+import { reloadSettings, setSetting } from "@/utils/settings"
 
 // ----------------------------------------------------------------
 // The metronome child reaches for Web Audio on mount teardown; jsdom has no
@@ -487,5 +488,32 @@ describe("tap tempo readout", () => {
       expect(drawing).toHaveClass("max-w-full")
       expect(drawing.parentElement).toHaveClass("min-w-0")
     }
+  })
+})
+
+describe("remembered tempo", () => {
+  const tapAt120 = () => pressFourTimes(() => fireEvent.keyDown(window, { key: "a", code: "KeyA" }))
+
+  it("comes back on the next visit", () => {
+    const { unmount } = render(<TapTempo />)
+    expect(getBpm()).toBe("---")
+    tapAt120()
+    unmount()
+    reloadSettings()
+
+    render(<TapTempo />)
+    expect(getBpm()).toBe("120")
+  })
+
+  it("keeps the metronome at its tempo when a lone tap starts a new count", () => {
+    // A lone tap after a pause used to send a running metronome back to 120.
+    setSetting("tempo", 96)
+    render(<TapTempo />)
+    fireEvent.keyDown(window, { key: "a", code: "KeyA" })
+    vi.advanceTimersByTime(5000)
+    fireEvent.keyDown(window, { key: "a", code: "KeyA" })
+
+    expect(getBpm()).toBe("---")
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "96")
   })
 })

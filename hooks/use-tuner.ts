@@ -1,12 +1,21 @@
 import { useState, useEffect, useRef, useCallback } from "react"
+import { useSetting } from "@/hooks/use-setting"
 import { AudioAnalyzer } from "@/utils/audio-analyzer"
 import { NoteDetector } from "@/utils/note-detector"
-import { getRMS, MAX_FREQUENCY, PITCH_SEARCH_FLOOR } from "@/utils/audio-processing"
-import { DEFAULT_A4_FREQ, MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
+import { getRMS, inputLevel, MAX_FREQUENCY, PITCH_SEARCH_FLOOR } from "@/utils/audio-processing"
+import type { InstrumentId } from "@/utils/instruments"
+import { DEFAULT_A4_FREQ, MAX_A4_FREQ, MIN_A4_FREQ, type TuningStatus } from "@/utils/note-utils"
+import { getSettings } from "@/utils/settings"
 import { SteadyBackground } from "@/utils/steady-background"
 
 // Timing constants
 const SIGNAL_HOLD_TIME = 600 // ms to hold display after signal drops (longer hold feels less jumpy)
+/**
+ * How long the end of a reference tone can go on reaching the microphone, in
+ * ms: its fade, the analysis frame, and up to 0.4s of delay in a Bluetooth
+ * speaker.
+ */
+const TONE_TAIL_MS = 700
 const ANALYSIS_INTERVAL = 35 // ms between analyses (~28 fps, feeds EMA smoother more frequently)
 
 export interface TunerState {
@@ -15,10 +24,13 @@ export interface TunerState {
   currentNote: string | null
   currentNoteWithoutOctave: string | null
   currentOctave: number | null
-  tuningStatus: "flat" | "sharp" | "in-tune" | null
+  tuningStatus: TuningStatus | null
   cents: number
   signalDetected: boolean
   error: string | null
+  /** How much sound the microphone hears, note or not: 0 to INPUT_LEVELS. */
+  inputLevel: number
+  instrument: InstrumentId
   useFlats: boolean
   showOctave: boolean
   referenceFreq: number
@@ -30,6 +42,7 @@ export interface TunerState {
 }
 
 export interface TunerActions {
+  setInstrument: (instrument: InstrumentId) => void
   toggleNotation: () => void
   toggleOctaveDisplay: () => void
   adjustReferenceFreq: (increment: number) => void
@@ -47,26 +60,30 @@ export interface TunerActions {
  * 1. AudioAnalyzer handles microphone input and pitch detection (YIN algorithm)
  * 2. NoteDetector handles pitch-to-note conversion with median filtering + EMA
  * 3. This hook manages state, the analysis loop, and gesture/retry flows
+ *
+ * @param isPaused stop reading, while the app itself plays a reference tone
  */
-export function useTuner(): [TunerState, TunerActions] {
+export function useTuner(isPaused = false): [TunerState, TunerActions] {
   // Display state
   const [currentFrequency, setCurrentFrequency] = useState<number | null>(null)
   const [displayFrequency, setDisplayFrequency] = useState<number | null>(null)
   const [currentNote, setCurrentNote] = useState<string | null>(null)
   const [currentNoteWithoutOctave, setCurrentNoteWithoutOctave] = useState<string | null>(null)
   const [currentOctave, setCurrentOctave] = useState<number | null>(null)
-  const [tuningStatus, setTuningStatus] = useState<"flat" | "sharp" | "in-tune" | null>(null)
+  const [tuningStatus, setTuningStatus] = useState<TuningStatus | null>(null)
   const [cents, setCents] = useState<number>(0)
   const [signalDetected, setSignalDetected] = useState(false)
+  const [level, setLevel] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [isNoteLocked, setIsNoteLocked] = useState(false)
   const [needsUserGesture, setNeedsUserGesture] = useState(false)
   const [isInitializing, setIsInitializing] = useState(true)
 
-  // Settings state
-  const [useFlats, setUseFlats] = useState(false)
-  const [showOctave, setShowOctave] = useState(false)
-  const [referenceFreq, setReferenceFreq] = useState(DEFAULT_A4_FREQ)
+  // Settings, remembered between visits
+  const [useFlats, setUseFlats] = useSetting("useFlats")
+  const [showOctave, setShowOctave] = useSetting("showOctave")
+  const [referenceFreq, setReferenceFreq] = useSetting("referenceFreq")
+  const [instrument, setInstrument] = useSetting("instrument")
 
   // Refs for audio processing (don't trigger re-renders)
   const audioAnalyzerRef = useRef<AudioAnalyzer | null>(null)
@@ -84,18 +101,8 @@ export function useTuner(): [TunerState, TunerActions] {
   // AudioContext before the old one has closed.
   const pendingCleanupRef = useRef<Promise<void> | null>(null)
 
-  // Keep refs to current settings for use in analysis loop
-  const useFlatsRef = useRef(useFlats)
-  const referenceFreqRef = useRef(referenceFreq)
-
-  // Sync refs with state
-  useEffect(() => {
-    useFlatsRef.current = useFlats
-  }, [useFlats])
-
-  useEffect(() => {
-    referenceFreqRef.current = referenceFreq
-  }, [referenceFreq])
+  // When reading may go on, as a Date.now() time
+  const pausedUntilRef = useRef(0)
 
   /**
    * Reset display to default state
@@ -124,15 +131,17 @@ export function useTuner(): [TunerState, TunerActions] {
     if (!audioAnalyzerRef.current || !noteDetectorRef.current) return
 
     const buffer = audioAnalyzerRef.current.getAudioData()
-    if (!buffer) return
+    if (!buffer || Date.now() < pausedUntilRef.current) return
 
+    const rms = getRMS(buffer)
+    setLevel(inputLevel(rms))
     const frequency = audioAnalyzerRef.current.detectPitch(buffer)
     // The floor is half a semitone under A0, not A0 itself: a flat A0 is
     // still A0, and cutting at exactly 27.5Hz dropped it.
     const isPitched = frequency >= PITCH_SEARCH_FLOOR && frequency < MAX_FREQUENCY
 
     backgroundRef.current ??= new SteadyBackground()
-    const isBackground = backgroundRef.current.absorbs(getRMS(buffer), isPitched ? frequency : 0)
+    const isBackground = backgroundRef.current.absorbs(rms, isPitched ? frequency : 0)
 
     // How loud the frame is does not matter, only that it holds a clear pitch:
     // a quiet guitar and a loud one are equally worth reading.
@@ -144,8 +153,9 @@ export function useTuner(): [TunerState, TunerActions] {
 
       const noteInfo = noteDetectorRef.current.detectNote(
         frequency,
-        referenceFreqRef.current,
-        useFlatsRef.current
+        getSettings().referenceFreq,
+        getSettings().useFlats,
+        getSettings().instrument,
       )
 
       if (noteInfo) {
@@ -173,6 +183,19 @@ export function useTuner(): [TunerState, TunerActions] {
     }
   }, [resetDisplay])
 
+  // The microphone hears the app's own reference tone, so nothing is read
+  // until it has died away.
+  useEffect(() => {
+    if (!isPaused) return
+    pausedUntilRef.current = Infinity
+    return () => {
+      pausedUntilRef.current = Date.now() + TONE_TAIL_MS
+      // What it heard before the tone, and shown until the next reading.
+      setLevel(0)
+      resetDisplay()
+    }
+  }, [isPaused, resetDisplay])
+
   /**
    * Start the analysis loop. Idempotent.
    */
@@ -195,6 +218,7 @@ export function useTuner(): [TunerState, TunerActions] {
       window.clearTimeout(signalHoldTimerRef.current)
       signalHoldTimerRef.current = null
     }
+    setLevel(0)
     backgroundRef.current?.pause()
   }, [])
 
@@ -370,23 +394,24 @@ export function useTuner(): [TunerState, TunerActions] {
 
   // Actions
   const toggleNotation = useCallback(() => {
-    setUseFlats((prev) => !prev)
-  }, [])
+    setUseFlats(!getSettings().useFlats)
+  }, [setUseFlats])
 
   const toggleOctaveDisplay = useCallback(() => {
-    setShowOctave((prev) => !prev)
-  }, [])
+    setShowOctave(!getSettings().showOctave)
+  }, [setShowOctave])
 
-  const adjustReferenceFreq = useCallback((increment: number) => {
-    setReferenceFreq((prev) => {
-      const newFreq = Math.min(MAX_A4_FREQ, Math.max(MIN_A4_FREQ, prev + increment))
-      return Number.parseFloat(newFreq.toFixed(1))
-    })
-  }, [])
+  const adjustReferenceFreq = useCallback(
+    (increment: number) => {
+      const newFreq = Math.min(MAX_A4_FREQ, Math.max(MIN_A4_FREQ, getSettings().referenceFreq + increment))
+      setReferenceFreq(Number.parseFloat(newFreq.toFixed(1)))
+    },
+    [setReferenceFreq],
+  )
 
   const resetReferenceFreq = useCallback(() => {
     setReferenceFreq(DEFAULT_A4_FREQ)
-  }, [])
+  }, [setReferenceFreq])
 
   const state: TunerState = {
     currentFrequency,
@@ -396,8 +421,11 @@ export function useTuner(): [TunerState, TunerActions] {
     currentOctave,
     tuningStatus,
     cents,
-    signalDetected,
+    // The last reading is still held when a reference tone starts.
+    signalDetected: signalDetected && !isPaused,
     error,
+    inputLevel: isPaused ? 0 : level,
+    instrument,
     useFlats,
     showOctave,
     referenceFreq,
@@ -407,6 +435,7 @@ export function useTuner(): [TunerState, TunerActions] {
   }
 
   const actions: TunerActions = {
+    setInstrument,
     toggleNotation,
     toggleOctaveDisplay,
     adjustReferenceFreq,

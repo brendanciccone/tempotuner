@@ -1,3 +1,4 @@
+import { MicLevel } from "@/components/tuner/mic-level"
 import { SegmentDisplay } from "@/components/ui/segment-display"
 import { cn } from "@/lib/utils"
 
@@ -10,6 +11,7 @@ const STATUS_TEXT = {
 const SPOKEN_ACCIDENTAL: Record<string, string> = { "#": " sharp", b: " flat" }
 
 interface NoteDisplayProps {
+  className?: string
   /** A note such as "A", "C#" or "Eb4", or null when nothing is heard. */
   note: string | null
   frequency: number | null
@@ -17,9 +19,20 @@ interface NoteDisplayProps {
   tuningStatus: "flat" | "sharp" | "in-tune" | null
   /** The status line while there is no note to read. */
   idleText?: string
+  /** How loud the microphone is, or null while it is not listening. */
+  micLevel?: number | null
 }
 
-export function NoteDisplay({ note, frequency, cents, tuningStatus, idleText = "Play a note" }: NoteDisplayProps) {
+export function NoteDisplay({
+  className,
+  note,
+  frequency,
+  cents,
+  tuningStatus,
+  idleText = "Play a note",
+  micLevel = null,
+}: NoteDisplayProps) {
+  const isLevelShown = frequency === null && micLevel !== null
   const [, letter = "-", accidental = "", octave = ""] = /^([A-G])([#b]?)(\d*)$/.exec(note ?? "") ?? []
   const signClass = (sign: string) =>
     cn("h-7 w-7 overflow-visible fill-none stroke-[3.5]", accidental === sign ? "sign-lit stroke-led" : "stroke-led-off")
@@ -35,7 +48,7 @@ export function NoteDisplay({ note, frequency, cents, tuningStatus, idleText = "
   )
 
   return (
-    <div className="lens flex items-center gap-4 px-5 py-4">
+    <div className={cn("lens flex items-center gap-4 px-5 py-4", className)}>
       <div className="flex items-end gap-1" aria-hidden="true">
         <SegmentDisplay value={letter} className="h-24" />
         <div className="flex h-24 flex-col justify-between">
@@ -61,9 +74,14 @@ export function NoteDisplay({ note, frequency, cents, tuningStatus, idleText = "
             </p>
           </>
         )}
-        <p role="status" className="text-[1.625rem] narrow:text-xl short:text-[1.375rem]">
-          {tuningStatus === null ? idleText : STATUS_TEXT[tuningStatus]}
-        </p>
+        {/* The level is as wide as the status line under it, and hangs above
+            it, so the line stays where it is. */}
+        <div className={cn("relative", isLevelShown && "ml-auto w-max max-w-full")}>
+          {isLevelShown && <MicLevel level={micLevel} className="absolute right-0 bottom-full w-max min-w-full" />}
+          <p role="status" className="text-[1.625rem] narrow:text-xl short:text-[1.375rem]">
+            {tuningStatus === null ? idleText : STATUS_TEXT[tuningStatus]}
+          </p>
+        </div>
       </div>
     </div>
   )

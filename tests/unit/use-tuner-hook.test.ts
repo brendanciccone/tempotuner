@@ -102,6 +102,7 @@ afterEach(() => {
 // useTuner orchestration tests
 // ----------------------------------------------------------------
 
+import { reloadSettings } from "@/utils/settings"
 import { useTuner } from "@/hooks/use-tuner"
 
 describe("useTuner", () => {
@@ -374,6 +375,64 @@ describe("useTuner", () => {
     await waitFor(() => expect(result.current[0].currentNote).toBe("A4"), { timeout: 3000 })
 
     unmount()
+  })
+
+  const hear = (frequency: number, amplitude = 0.2) => {
+    mockGetFloatTimeDomainData.mockImplementation((buffer: Float32Array) => {
+      for (let i = 0; i < buffer.length; i++) {
+        buffer[i] = amplitude * Math.sin((2 * Math.PI * frequency * i) / 44100)
+      }
+    })
+  }
+
+  it("reads against the strings of the chosen instrument", async () => {
+    // A low E two semitones flat: a D in tune to a chromatic tuner.
+    hear(73.42)
+    const { result, unmount } = renderHook(() => useTuner())
+    await waitFor(() => expect(result.current[0].currentNote).toBe("D2"), { timeout: 3000 })
+    expect(result.current[0].tuningStatus).toBe("in-tune")
+
+    act(() => result.current[1].setInstrument("guitar"))
+    await waitFor(() => expect(result.current[0].currentNote).toBe("E2"), { timeout: 3000 })
+    expect(result.current[0]).toMatchObject({ tuningStatus: "flat", cents: -200 })
+
+    unmount()
+  })
+
+  it("does not read the app's own reference tone, nor its tail", async () => {
+    hear(440)
+    const { result, rerender, unmount } = renderHook(({ paused }) => useTuner(paused), {
+      initialProps: { paused: false },
+    })
+    await waitFor(() => expect(result.current[0].currentNote).toBe("A4"), { timeout: 3000 })
+    expect(result.current[0].inputLevel).toBeGreaterThan(0)
+
+    rerender({ paused: true })
+    expect(result.current[0]).toMatchObject({ signalDetected: false, inputLevel: 0 })
+
+    rerender({ paused: false })
+    // Neither what the microphone heard before the tone, nor the tone as it
+    // comes back late from a Bluetooth speaker.
+    expect(result.current[0]).toMatchObject({ currentNote: null, inputLevel: 0 })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+    expect(result.current[0]).toMatchObject({ currentNote: null, inputLevel: 0 })
+    await waitFor(() => expect(result.current[0].currentNote).toBe("A4"), { timeout: 3000 })
+
+    unmount()
+  })
+
+  it("remembers the settings on the next visit", async () => {
+    const first = renderHook(() => useTuner())
+    act(() => {
+      first.result.current[1].adjustReferenceFreq(2)
+      first.result.current[1].toggleNotation()
+    })
+    first.unmount()
+    reloadSettings()
+
+    const second = renderHook(() => useTuner())
+    expect(second.result.current[0]).toMatchObject({ referenceFreq: 442, useFlats: true })
+    second.unmount()
   })
 
   it("shows no note for noise, however loud", async () => {
