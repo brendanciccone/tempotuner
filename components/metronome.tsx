@@ -275,11 +275,18 @@ export function Metronome({ bpm: displayBpm, onBpmChange }: MetronomeProps) {
       )
     }
 
-    const missed = missedClicks(
-      nextNoteTimeRef.current,
-      audioContext.currentTime,
-      secondsPerBeat / clicksInBeatRef.current,
-    )
+    const countMissed = () =>
+      missedClicks(nextNoteTimeRef.current, audioContext.currentTime, secondsPerBeat / clicksInBeatRef.current)
+
+    // A new split starts on the next beat, even one that was slept through, so
+    // the clicks missed after that beat are counted off in the new split.
+    let missed = countMissed()
+    const clicksToNextBeat = (clicksInBeatRef.current - positionRef.current.click) % clicksInBeatRef.current
+    if (missed > 0 && missed >= clicksToNextBeat) {
+      moveOn(clicksToNextBeat)
+      clicksInBeatRef.current = clicksPerBeatRef.current
+      missed = countMissed()
+    }
     if (missed > 0) moveOn(missed)
 
     while (nextNoteTimeRef.current < horizon) {

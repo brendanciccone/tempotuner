@@ -102,11 +102,16 @@ export class ReferenceTone {
     const context = new AudioContextClass()
     let hasRun = false
     context.onstatechange = () => {
-      if (context.state === "running") hasRun = true
+      if (context.state === "running") {
+        hasRun = true
+        return
+      }
+      // Our own park can land after the next tone has started, and that one
+      // goes on. It only ever reads "suspended", so a phone call still counts.
+      const isOwnPark = this.parksUnderWay > 0 && context.state === "suspended"
       // Interrupted by the system. A tone that came back by itself after a
-      // phone call would startle, so it ends here. Our own park can also land
-      // after the next tone has started, and that one goes on.
-      else if (hasRun && !this.parksUnderWay && this.voice && this.context === context) this.end()
+      // phone call would startle, so it ends here.
+      if (hasRun && !isOwnPark && this.voice && this.context === context) this.end()
     }
     return context
   }

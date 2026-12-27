@@ -465,6 +465,28 @@ describe("metronome scheduling", () => {
     expect(times.slice(0, 6)).toEqual([0.1, 0.35, 0.6, 0.85, 1.1, 2.1])
   })
 
+  it.each([
+    ["part way through a beat", 1],
+    ["on a beat", 4],
+  ] as const)("takes up a new split chosen before a pause that began %s", (_name, clicksHeard) => {
+    // Regression: the beats slept through were counted off in the old split,
+    // so it went on sounding for the rest of the beat the pause ended in.
+    setSetting("clicksPerBeat", 4)
+    renderMetronome(60)
+    toggle()
+    const context = onlyContext()
+    while (context.oscillators.length < clicksHeard) advanceClock(context, 0.025)
+    act(() => setSetting("clicksPerBeat", 1))
+    act(() => {
+      context.currentTime = 1.55
+      vi.advanceTimersByTime(20)
+    })
+    for (let i = 0; i < 40; i++) advanceClock(context, 0.05)
+
+    const times = context.oscillators.map((osc) => Number(osc.start.mock.calls[0][0].toFixed(3)))
+    expect(times.slice(clicksHeard, clicksHeard + 2)).toEqual([2.1, 3.1])
+  })
+
   it("does not make a finer split wait out a whole beat more", () => {
     renderMetronome(60)
     toggle()
