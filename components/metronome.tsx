@@ -43,7 +43,6 @@ interface MetronomeProps {
   /** The tempo on the panel. Can sit outside the playable range (tap tempo). */
   bpm: number
   onBpmChange: (bpm: number) => void
-  onStateChange?: (isPlaying: boolean, currentBeat: number) => void
 }
 
 /**
@@ -90,7 +89,7 @@ const clicksPerBeatName = (clicks: ClicksPerBeat) => (clicks === 1 ? "1 click pe
 
 const TEMPO_MARKS = [40, 80, 120, 160, 200, 240] as const
 
-export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: MetronomeProps) {
+export function Metronome({ bpm: displayBpm, onBpmChange }: MetronomeProps) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentBeat, setCurrentBeat] = useState(NO_BEAT)
   const [timeSignature, setTimeSignature] = useSetting("timeSignature")
@@ -196,15 +195,6 @@ export function Metronome({ bpm: displayBpm, onBpmChange, onStateChange }: Metro
     beatsPerMeasureRef.current = meter.beatsPerMeasure
     isCompoundMeterRef.current = meter.isCompoundMeter
   }, [timeSignature])
-
-  // Notify parent component of state changes
-  useEffect(() => {
-    if (onStateChange) {
-      // Only report a beat while running; a stopped metronome reports NO_BEAT
-      // so parents do not hold a stale beat lit.
-      onStateChange(isPlaying, isPlaying ? currentBeat : NO_BEAT)
-    }
-  }, [isPlaying, currentBeat, onStateChange])
 
   const getOrCreateAudioContext = (): AudioContext | null => {
     if (audioContextRef.current) return audioContextRef.current

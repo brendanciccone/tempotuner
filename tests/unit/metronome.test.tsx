@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Metronome } from "@/components/metronome"
+import TapTempo from "@/components/tap-tempo"
 import { clickVoiceForAccent, SUBDIVISION_VOICE } from "@/utils/metronome-timing"
 import { getSettings, setSetting } from "@/utils/settings"
 import { pick } from "@/tests/helpers/pick"
@@ -604,5 +605,32 @@ describe("clicks per beat", () => {
       expect(drawing.querySelector("text")?.textContent).toBe(clicks === 3 ? "3" : undefined)
       unmount()
     }
+  })
+})
+
+// ----------------------------------------------------------------
+// The tap pad beside it
+// ----------------------------------------------------------------
+
+describe("the tap pad while the metronome plays", () => {
+  it("lights for a tap, never for a beat", () => {
+    const { container } = render(<TapTempo />)
+    const pad = screen.getByRole("button", { name: "Tap to set tempo" })
+    toggle()
+    const context = onlyContext()
+
+    const beatsSeen = new Set<number>()
+    const beats = Array.from(container.querySelectorAll(".step"))
+    for (let i = 0; i < 100; i++) {
+      advanceClock(context, 0.025)
+      beatsSeen.add(beats.findIndex((beat) => beat.getAttribute("data-lit") === "true"))
+      expect(pad).toHaveAttribute("data-lit", "false")
+    }
+    expect([...beatsSeen].filter((beat) => beat >= 0).sort()).toEqual([0, 1, 2, 3])
+
+    fireEvent.keyDown(window, { key: "a", code: "KeyA" })
+    expect(pad).toHaveAttribute("data-lit", "true")
+    advanceClock(context, 0.1)
+    expect(pad).toHaveAttribute("data-lit", "false")
   })
 })

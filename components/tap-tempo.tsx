@@ -44,8 +44,6 @@ export default function TapTempo() {
   const [isCounting, setIsCounting] = useState(false)
   const bpm = isCounting ? null : tempo
   const [isAnimating, setIsAnimating] = useState(false)
-  const [isMetronomePlaying, setIsMetronomePlaying] = useState(false)
-  const [currentBeat, setCurrentBeat] = useState(0)
 
   const calculateBPM = useCallback((tapTimes: number[]) => {
     if (tapTimes.length < 2) return null
@@ -95,7 +93,7 @@ export default function TapTempo() {
       return
     }
 
-    // Trigger animation
+    // The pad lights for a tap and nothing else. The metronome has its own lamps.
     setIsAnimating(true)
     setTimeout(() => setIsAnimating(false), 100)
   }, [taps, calculateBPM, setTempo])
@@ -129,22 +127,6 @@ export default function TapTempo() {
       window.removeEventListener("keydown", handleKeyDown)
     }
   }, [handleTap])
-
-  // Stable on purpose: the metronome reports through an effect keyed on this
-  // callback, so a new function every render re-ran that effect on every
-  // render — and while the downbeat was lit, each run restarted a 100ms flash
-  // that re-rendered this component, which re-ran the effect, for as long as
-  // the beat lasted.
-  const handleMetronomeStateChange = useCallback((playing: boolean, beat: number) => {
-    setIsMetronomePlaying(playing)
-    setCurrentBeat(beat)
-  }, [])
-
-  // The downbeat lights the pad, so the pad is the visual metronome too. The
-  // metronome reports the beat that is sounding, zero-based, so the downbeat
-  // is 0 — it used to report the NEXT beat, which lit the pad ahead of the
-  // click.
-  const isDownbeat = isMetronomePlaying && currentBeat === 0
 
   // The pointer whose press has already tapped, so the click that trails it
   // is not counted a second time. Deduping on click.detail instead dropped
@@ -251,7 +233,7 @@ export default function TapTempo() {
             onPointerCancel={handlePadPointerCancel}
             onClick={handlePadClick}
             onKeyDown={handlePadKeyDown}
-            data-lit={isAnimating || isDownbeat}
+            data-lit={isAnimating}
             aria-label="Tap to set tempo"
           >
             <span className="pointer-events-none text-3xl font-semibold">Tap</span>
@@ -267,7 +249,6 @@ export default function TapTempo() {
           setIsCounting(false)
           setTempo(next)
         }}
-        onStateChange={handleMetronomeStateChange}
       />
     </div>
   )
