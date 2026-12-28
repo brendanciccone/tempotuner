@@ -30,6 +30,22 @@ const renderKnob = (value: number) => {
 
 const pointer = (clientX: number, clientY: number, pointerId = 1) => ({ clientX, clientY, pointerId, button: 0 })
 
+describe("knob picture", () => {
+  it("turns its flutes with the painted line, to within half a step", () => {
+    // 40 flutes, so the knob looks the same every 9 degrees, in 6 pictures.
+    const [flute, step] = [360 / 40, 360 / 40 / 6]
+    for (let value = 40; value <= 240; value++) {
+      const { knob } = renderKnob(value)
+      const angle = Number(/rotate\((-?[\d.]+)deg\)/.exec(screen.getByTestId("knob-cap").style.transform)?.[1])
+      const frame = Number(knob.style.getPropertyValue("--frame"))
+      expect([0, 1, 2, 3, 4, 5]).toContain(frame)
+      const apart = (((angle - frame * step) % flute) + flute * 1.5) % flute - flute / 2
+      expect(Math.abs(apart), `${value}`).toBeLessThanOrEqual(step / 2 + 1e-9)
+      cleanup()
+    }
+  })
+})
+
 describe("knob keyboard", () => {
   it.each([
     ["ArrowUp", 121],

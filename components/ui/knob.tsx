@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from "react"
+import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
 
 /** Full travel, in degrees either side of straight up. */
 const SWEEP = 135
@@ -7,6 +7,16 @@ const PIXELS_PER_STEP = 2
 const PAGE_STEP = 10
 
 const RADIUS = 60
+
+// The knob's picture (art/render.py). Turned by one flute it looks the same
+// again, so a strip of six steps from one flute to the next covers every angle.
+const FLUTE_DEGREES = 360 / 40
+const FRAMES = 6
+
+const frameAt = (angle: number) => {
+  const turned = ((angle % FLUTE_DEGREES) + FLUTE_DEGREES) % FLUTE_DEGREES
+  return Math.round((turned / FLUTE_DEGREES) * FRAMES) % FRAMES
+}
 
 interface KnobProps {
   value: number
@@ -137,6 +147,7 @@ export const Knob = ({
         onPointerUp={handleRelease}
         onLostPointerCapture={handleRelease}
         onKeyDown={handleKeyDown}
+        style={{ "--frame": frameAt(angleOf(value)) } as CSSProperties}
         className="knob absolute inset-10 narrow:inset-[31px] cursor-grab touch-none select-none active:cursor-grabbing"
       >
         <div data-testid="knob-cap" className="knob-cap h-full w-full" style={{ transform: `rotate(${angleOf(value)}deg)` }}>

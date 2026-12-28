@@ -25,7 +25,7 @@ export const Unit = ({ nameTag: NameTag = "div", controls, children }: UnitProps
       {children}
       <div className="mt-5 flex justify-between" aria-hidden="true">
         <span className="screw" />
-        <span className="screw [--turn:45deg]" />
+        <span className="screw screw-right" />
       </div>
     </div>
   </div>

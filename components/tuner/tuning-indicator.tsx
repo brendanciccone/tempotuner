@@ -63,10 +63,10 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
       <div className="dial flex flex-1 flex-col justify-end text-dial-print" data-lit={isReading}>
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full shrink-0 short:max-h-[max(8rem,calc(100vh-12rem))]">
           <defs>
-            <linearGradient id="meter-hub" x2="0" y2="1">
+            <radialGradient id="meter-hub" cx="0.4" cy="0.12" r="0.5">
               <stop stopColor="var(--band-light)" />
-              <stop offset="0.5" stopColor="var(--band)" />
-            </linearGradient>
+              <stop offset="1" stopColor="var(--band)" />
+            </radialGradient>
           </defs>
           <path
             data-testid="in-tune-zone"

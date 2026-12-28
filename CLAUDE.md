@@ -27,6 +27,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 - `src/pages/`: `index.astro` (the app island), `404.astro` (noindex), `privacy.astro` (the privacy policy: noindex, linked from the footer) and `sitemap.xml.ts`, which renders `lib/sitemap.ts`.
 - `src/layouts/page-layout.astro`: the `<head>` (title, description, OpenGraph tags, fonts, icons).
 - `src/styles/globals.css`: the Studio Rack theme, a retro audio plugin window. It holds the design tokens, the moulded parts (`unit`, `band`, `plate`, `lens`, `bezel`, `dial`, `lamp`, `key`, `pad`, `step`, `knob`) and the Windows High Contrast mapping.
+- `src/assets/panel/`: the pictures of those parts, path-traced in Blender by `art/render.py`. Each is stretched with `border-image` or used as a background, over a plain colour that shows without WebP. To change a shape, colour or material, edit the script and run it (the command is at its top; put `DRAFT=1` in front for a quick look), never the pictures.
 - `components/`: `app.tsx` (the island), `unit.tsx` (the case every page sits in), `wordmark.tsx` (the logo), the tuner, tap tempo and metronome, and `ui/` (shadcn-style Radix primitives, configured in `components.json`, plus the knob and the LED segment display).
 - `hooks/use-tuner.ts` and `utils/`: microphone capture, YIN pitch detection, FFT, note math and metronome timing.
 - `utils/settings.ts`: the settings kept in `localStorage`, each checked as it is read. Components use them through `hooks/use-setting.ts`, which renders the defaults first so hydration matches the prerendered page. A new setting also goes in the privacy page.
@@ -40,6 +41,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 - A bug fix comes with a regression test that fails without the fix.
 - `tests/security/dependency-floors.test.ts` asserts the locked version of every package whose advisory was fixed only through the lockfile or an override. When you fix a new one that way, add its floor there.
+- The panel has one light, above and slightly left, and is seen from slightly in front. Pictures and CSS shading have to agree on that: no drawn outlines, hard diagonal glare or shadows of its own on a part.
 - Style with Tailwind classes and the tokens in `globals.css`, merged with `cn()` from `lib/utils.ts`. Colour is wiring: red is live or the downbeat, green is in tune, and text or shape always says the same thing. A new colour token also needs a value in the `forced-colors` block; `tests/unit/theme.test.ts` checks that and the contrast.
 - Keep the README short: what the app is, screenshots, features, browser support and how to run it. It has no changelog and no test counts; commit messages and PRs hold that history, and deeper detail goes in this file or DEPLOY.md.
 - Docs (README, DEPLOY.md, this file) use no em or en dashes.
