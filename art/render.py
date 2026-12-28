@@ -446,6 +446,30 @@ def knob(name):
     save(strip, name, quality=82, alpha_quality=90)
 
 
+def meter_cover(name):
+    """The moulding at the foot of the meter that hides what the needle turns on: the
+    top of a low dome, whose middle is well below the window."""
+    width, height, radius, middle = 136, 40, 60, 36
+    scene = reset()
+    light_room(scene, 100)
+    camera(scene, width, height, TILT)
+    # The picture's lower edge is the window's, so the dome runs on past it.
+    outline = lambda x, y: np.hypot(x, y + middle + height / 2) - radius
+
+    def dome(x, y):
+        depth = -outline(x, y)
+        return {"z": cap_profile(np.maximum(depth, 0), 10, 0.25, 5) + 5 * (1 - (1 - np.clip(depth / radius, 0, 1)) ** 2), "inside": depth > 0, "tint": srgb("#261d16"), "rough": 0.42}
+
+    height_map(2 * radius + 4, 3 * height, dome, density=5, material=uber_material(sheen=0.28))
+    panel_shadow(width, 4 * height)
+    pixels = np.asarray(shoot(scene)).astype(float)
+    y, x = np.mgrid[0 : pixels.shape[0], 0 : pixels.shape[1]]
+    # Only the lower edge is cut off, so only the others fade.
+    edge = np.minimum.reduce([x, y, pixels.shape[1] - 1 - x]) / (16 * SCALE)
+    pixels[..., 3] *= smoothstep(0, 1, edge)
+    save(Image.fromarray(pixels.round().astype(np.uint8)), name)
+
+
 def switch_cap(name):
     """The ribbed thumb of a slide switch."""
     width, height, margin = 28, 24, 6
@@ -594,6 +618,7 @@ PARTS = {
     "plaque-green": lambda n: plaque(n, "#2c5a3a"),
     "stripes": stripes,
     "knob": knob,
+    "meter-cover": meter_cover,
     "switch-cap": switch_cap,
     "lamp-red-off": lambda n: lamp(n, "#4a1710"),
     "lamp-red-on": lambda n: lamp(n, "#ff4422", glow="#ff3212", heat=(0.5, 0.25, 0.12)),

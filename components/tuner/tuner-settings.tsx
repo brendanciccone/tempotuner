@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Section } from "@/components/ui/section"
+import { SmallReadout } from "@/components/ui/segment-display"
 import { Sign } from "@/components/ui/sign"
 import { Switch } from "@/components/ui/switch"
 import { MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
@@ -63,9 +64,13 @@ export function TunerSettings({
             <div
               aria-live="polite"
               aria-atomic="true"
-              className="lens [--glow-x:50%] flex h-11 w-24 items-center narrow:flex-1 justify-center text-[0.9375rem] font-medium whitespace-nowrap tabular-nums"
+              className="lens [--glow-x:50%] flex h-11 w-24 items-center justify-center text-[0.9375rem] leading-none font-medium narrow:flex-1"
             >
-              {referenceFreq.toFixed(1)} Hz
+              <span className="absolute top-0 right-0 bottom-0 left-0 overflow-hidden opacity-0">{referenceFreq.toFixed(1)} Hz</span>
+              <span className="flex items-baseline gap-1.5" aria-hidden="true">
+                <SmallReadout value={referenceFreq} digits={3} decimals={1} />
+                Hz
+              </span>
             </div>
             <Button size="icon" onClick={() => onAdjustReferenceFreq(0.5)} disabled={referenceFreq >= MAX_A4_FREQ}>
               <Sign of="plus" />

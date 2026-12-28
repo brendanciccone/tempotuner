@@ -8,8 +8,13 @@ import { reloadSettings, setSetting } from "@/utils/settings"
 // AudioContext, and none of these tests start playback.
 // ----------------------------------------------------------------
 
+/** Not the tempo a first visit starts at, which is also what most of these tests
+    tap: they would pass without a tap being counted. */
+const START_BPM = 96
+
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: false })
+  setSetting("tempo", START_BPM)
 })
 
 afterEach(() => {
@@ -65,7 +70,7 @@ describe("tap tempo keyboard input", () => {
     pressFourTimes(() => fireEvent.keyDown(increase, { key: "Enter", code: "Enter" }))
     pressFourTimes(() => fireEvent.keyDown(increase, { key: " ", code: "Space" }))
 
-    expect(getBpm()).toBe("---")
+    expect(getBpm()).toBe(String(START_BPM))
   })
 
   it("counts one tap per key press from anywhere on the page", () => {
@@ -379,7 +384,7 @@ describe("tap tempo keyboard input", () => {
     const repeatNotCancelled = fireEvent.keyDown(document.body, { key: " ", code: "Space", repeat: true })
 
     expect(repeatNotCancelled).toBe(false)
-    expect(getBpm()).toBe("---")
+    expect(getBpm()).toBe(String(START_BPM))
   })
 
   it("ignores secondary-button presses", () => {
@@ -388,7 +393,7 @@ describe("tap tempo keyboard input", () => {
 
     pressFourTimes(() => fireEvent.pointerDown(pad, { button: 2 }))
 
-    expect(getBpm()).toBe("---")
+    expect(getBpm()).toBe(String(START_BPM))
   })
 
   it("does not tap on key auto-repeat", () => {
@@ -402,7 +407,7 @@ describe("tap tempo keyboard input", () => {
       fireEvent.keyDown(document.body, { key: "q", code: "KeyQ", repeat: true })
     }
 
-    expect(getBpm()).toBe("---")
+    expect(getBpm()).toBe(String(START_BPM))
   })
 
   it("does not tap on shortcuts or navigation keys", () => {
@@ -425,7 +430,7 @@ describe("tap tempo keyboard input", () => {
       vi.advanceTimersByTime(500)
     })
 
-    expect(getBpm()).toBe("---")
+    expect(getBpm()).toBe(String(START_BPM))
   })
 
   it("taps on Space and Shift+letter from the page", () => {
@@ -453,7 +458,7 @@ describe("tap tempo keyboard input", () => {
     pressFourTimes(() => fireEvent.keyDown(option, { key: "6", code: "Digit6" }))
     pressFourTimes(() => fireEvent.keyDown(option, { key: "Enter", code: "Enter" }))
 
-    expect(getBpm()).toBe("---")
+    expect(getBpm()).toBe(String(START_BPM))
     list.remove()
   })
 
@@ -491,12 +496,21 @@ describe("tap tempo readout", () => {
   })
 })
 
+describe("first visit", () => {
+  it("shows the tempo the metronome will play at", () => {
+    // It showed dashes beside a knob that was already at 120.
+    setSetting("tempo", null)
+    render(<TapTempo />)
+    expect(getBpm()).toBe("120")
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "120")
+  })
+})
+
 describe("remembered tempo", () => {
   const tapAt120 = () => pressFourTimes(() => fireEvent.keyDown(window, { key: "a", code: "KeyA" }))
 
   it("comes back on the next visit", () => {
     const { unmount } = render(<TapTempo />)
-    expect(getBpm()).toBe("---")
     tapAt120()
     unmount()
     reloadSettings()
@@ -507,13 +521,12 @@ describe("remembered tempo", () => {
 
   it("keeps the metronome at its tempo when a lone tap starts a new count", () => {
     // A lone tap after a pause used to send a running metronome back to 120.
-    setSetting("tempo", 96)
     render(<TapTempo />)
     fireEvent.keyDown(window, { key: "a", code: "KeyA" })
     vi.advanceTimersByTime(5000)
     fireEvent.keyDown(window, { key: "a", code: "KeyA" })
 
     expect(getBpm()).toBe("---")
-    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "96")
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", String(START_BPM))
   })
 })

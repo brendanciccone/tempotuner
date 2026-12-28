@@ -42,7 +42,8 @@ export default function TapTempo() {
   // A lone tap after a pause: the reading shown belongs to the last run. The
   // metronome keeps its tempo until the next tap gives a new one.
   const [isCounting, setIsCounting] = useState(false)
-  const bpm = isCounting ? null : tempo
+  // Until a tempo is set it is the default, which is what the knob beside it is at.
+  const bpm = isCounting ? null : (tempo ?? DEFAULT_BPM)
   const [isAnimating, setIsAnimating] = useState(false)
 
   const calculateBPM = useCallback((tapTimes: number[]) => {

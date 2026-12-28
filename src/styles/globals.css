@@ -327,7 +327,11 @@
       radial-gradient(60% 110% at var(--glow-x, 24%) 50%, rgba(255, 84, 48, 0.13), transparent),
       linear-gradient(180deg, #120705, var(--lens) 45%, #220f0a);
     color: var(--led);
-    text-shadow: 0 0 1px rgba(255, 92, 61, 0.8), 0 0 4px rgba(255, 82, 48, 0.45), 0 0 12px rgba(255, 72, 40, 0.5);
+    /* A legend with a lamp behind it: evenly lit, with a small halo. */
+    text-shadow: 0 0 2px rgba(255, 82, 48, 0.45), 0 0 9px rgba(255, 72, 40, 0.4);
+    /* The display is behind the panel, so its light stays in the window. The rim's
+       picture reaches 4px outside the box. */
+    clip-path: inset(-4px round 11px);
   }
 
   /* The softbox, reflected in the glass over whatever is lit behind it: broad,
@@ -358,6 +362,17 @@
     stroke-width: 1.8;
     stroke-linejoin: round;
     filter: drop-shadow(0 0 1.5px rgba(255, 92, 61, 0.9)) drop-shadow(0 0 7px rgba(255, 72, 40, 0.5)) drop-shadow(0 0 22px rgba(255, 60, 30, 0.35));
+  }
+
+  /* A tight glow, because a wide one closes the gaps in a digit this small. */
+  .segments-small.segments-lit {
+    fill: var(--led-core);
+    stroke: none;
+    filter: drop-shadow(0 0 2px rgba(255, 72, 40, 0.55));
+  }
+
+  .segments-small.segments-off {
+    opacity: 0.4;
   }
 
   .sign-lit {
@@ -398,7 +413,7 @@
     left: 0;
     z-index: 1;
     border-radius: 4px;
-    background: linear-gradient(180deg, rgba(62, 45, 20, 0.26), rgba(62, 45, 20, 0.42));
+    background: linear-gradient(180deg, rgba(62, 45, 20, 0.18), rgba(62, 45, 20, 0.4));
     transition: opacity 0.25s ease-out;
   }
 
@@ -411,8 +426,31 @@
     border: 1px solid transparent;
     border-radius: 4px;
     border-image: url("../assets/panel/recess-dark.webp") 54 fill / 18px / 4px;
-    background: radial-gradient(70% 60% at 50% -12%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 60%, transparent);
+    background: radial-gradient(70% 60% at 50% -12%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.07) 55%, transparent 90%);
     box-shadow: inset 0 0 26px rgba(92, 58, 10, 0.3);
+  }
+
+  /* The moulding that hides the needle's pivot, 136 by 40 of the dial's 340 units,
+     at the foot of the window. Behind the picture is the same disc in plain colour. */
+  .meter-cover {
+    --cover: 40%;
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: var(--cover);
+    padding-top: calc(var(--cover) * 0.294);
+    transform: translateX(-50%);
+    background:
+      url("../assets/panel/meter-cover.webp") 0 0 / 100% 100% no-repeat,
+      radial-gradient(44.1% 150% at 50% 190%, var(--band) 97%, transparent 98%);
+  }
+
+  /* On a very short screen the drawing is held to a height (see the meter), and the
+     cover to the same share of it. */
+  @media (max-height: 480px) {
+    .meter-cover {
+      --cover: min(40%, max(5.44rem, 68vh - 8.16rem));
+    }
   }
 
   /* --- Lamps -------------------------------------------------------------- */
@@ -898,6 +936,7 @@
   }
 
   .screw,
+  .meter-cover,
   .key::before,
   .key::after,
   .step::before,

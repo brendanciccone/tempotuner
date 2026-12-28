@@ -131,17 +131,62 @@ describe("meter agrees with the classifier", () => {
 })
 
 describe("meter scale", () => {
-  it("joins the arc to the tick at each end in one line", () => {
-    // They were separate strokes, which left a notch in both corners.
+  const turnOf = (line: Element) => Number(/rotate\((-?[\d.]+)/.exec(line.getAttribute("transform") ?? "")?.[1])
+
+  it("runs the tick at each end through the arc and the stripes", () => {
+    // The arc and the end ticks once met corner to corner, which left a notch
+    // in both. A tick that crosses the arc has no corner to leave one in.
     const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)
-    const scale = container.querySelector("[data-testid='scale']")
-    expect(scale?.getAttribute("d")).toMatch(/^M [\d. ]+L [\d.]+ [\d.]+ A [\d. ]+L [\d. ]+$/)
-    expect(scale?.getAttribute("stroke-linejoin")).toBe("miter")
-    // Of 21 places, the two ends are in that line, and the two five cents out
-    // are the edges of the green zone.
-    const turns = [...container.querySelectorAll("line")].map((line) => Number(/rotate\((-?[\d.]+)/.exec(line.getAttribute("transform") ?? "")?.[1]))
-    expect(turns).toHaveLength(17)
-    expect(Math.max(...turns.map(Math.abs))).toBeLessThan(45)
+    const radius = Number(/A ([\d.]+)/.exec(container.querySelector("[data-testid='scale']")?.getAttribute("d") ?? "")?.[1])
+    const pivotY = Number(/ ([\d.]+)px$/.exec(container.querySelector<SVGElement>("[data-testid='needle']")?.style.transformOrigin ?? "")?.[1])
+    const stripes = container.querySelector("[data-testid='stripes']")
+    const innermost = Math.min(...[...(stripes?.querySelectorAll("path") ?? [])].map((path) => Number(/A ([\d.]+)/.exec(path.getAttribute("d") ?? "")?.[1])))
+    const halfStripe = Number(stripes?.getAttribute("stroke-width")) / 2
+
+    const ticks = [...container.querySelectorAll("line")]
+    // Of 21 places, the two five cents out are the edges of the green zone.
+    expect(ticks).toHaveLength(19)
+    const ends = ticks.filter((tick) => Math.abs(turnOf(tick)) === 45)
+    expect(ends).toHaveLength(2)
+    for (const tick of ends) {
+      const [inner, outer] = ["y1", "y2"].map((y) => pivotY - Number(tick.getAttribute(y)))
+      expect(inner).toBeCloseTo(innermost - halfStripe, 5)
+      expect(outer).toBeGreaterThan(radius)
+    }
+  })
+
+  it("numbers the scale the same both ways, with nothing at the middle but 0", () => {
+    const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)
+    const figures = [...container.querySelectorAll("[data-testid='scale-figure']")]
+    expect(figures.map((figure) => figure.getAttribute("data-value"))).toEqual(["50", "30", "10", "0", "10", "30", "50"])
+  })
+
+  it("throws one soft shadow from the needle, straight down", () => {
+    // Two strokes, one over the other, read as a grey stripe down each side.
+    const { container } = render(<TuningIndicator cents={-34} tuningStatus="flat" />)
+    const shadow = container.querySelector("[data-testid='needle-shadow']")
+    const needle = container.querySelector<SVGElement>("[data-testid='needle']")
+    // Shifted outside the rotation, or it would fall sideways as the needle leans.
+    expect(shadow?.getAttribute("transform")).toMatch(/^translate\(0 [\d.]+\)$/)
+    expect(shadow?.querySelector("g")?.style.transform).toBe(needle?.style.transform)
+    // Everything drawn in it fades out, along its sides and beyond the tip.
+    const fills = [...(shadow?.querySelectorAll("path") ?? [])].map((path) => path.getAttribute("fill"))
+    expect(fills).toEqual(["url(#needle-shadow)", "url(#needle-shadow-end)"])
+    for (const id of ["needle-shadow", "needle-shadow-end"]) {
+      const stops = [...container.querySelectorAll(`#${id} stop`)].map((stop) => Number(stop.getAttribute("stop-opacity")))
+      expect(stops[stops.length - 1], id).toBe(0)
+      expect(Math.max(...stops), id).toBe(stops[0])
+    }
+    // And the needle and the shadow are all that turns behind it.
+    const turning = [...container.querySelectorAll<SVGElement>("svg [style*='rotate']")]
+    expect(turning.indexOf(needle as SVGElement)).toBe(1)
+  })
+
+  it("prints nothing that the needle covers when a note is in tune", () => {
+    // The name and "Cents" were on the centre line, cut through by the needle.
+    const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)
+    expect(container.querySelector(".ink text[text-anchor='middle']")).toBeNull()
+    expect(container.querySelector(".ink text")).toHaveAttribute("text-anchor", "end")
   })
 
   it("keeps the needle in front of the print", () => {
@@ -149,9 +194,9 @@ describe("meter scale", () => {
     // the needle ran behind the scale and the green zone.
     const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)
     const print = container.querySelector("[data-testid='scale']")?.closest("svg")
-    const needle = container.querySelector("[data-testid='needle']")?.closest("svg")
+    const window = container.querySelector("[data-testid='needle']")?.closest("svg")?.parentElement
     expect(print).toHaveClass("ink")
-    expect(needle).toHaveClass("relative")
-    expect(print?.nextElementSibling).toBe(needle)
+    expect(window).toHaveClass("absolute")
+    expect(print?.nextElementSibling).toBe(window)
   })
 })
