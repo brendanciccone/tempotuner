@@ -10,16 +10,18 @@ const FIGURES: Record<string, { width: number; d: string }> = {
   "5": { width: 10, d: "M9.2 1.2h-7.6v5.2h4.2a3 3 0 0 1 3 3v.4a3 3 0 0 1-3 3h-5.4" },
 }
 
+/** The numbers on the scale, which are all that there are figures for. */
+export type ScaleNumber = 0 | 10 | 30 | 50
+
 /** How far a number reaches either side of its middle, and above and below it. */
-export const figureReach = (value: number) => {
+export const figureReach = (value: ScaleNumber) => {
   const digits = [...String(value)]
   const width = digits.reduce((sum, digit) => sum + FIGURES[digit].width, 0) + GAP * (digits.length - 1)
   return { x: width / 2, y: HEIGHT / 2 }
 }
 
 interface ScaleFigureProps {
-  /** Made of the digits a meter scale needs: 0, 1, 3 and 5. */
-  value: number
+  value: ScaleNumber
   /** The middle of the number. */
   x: number
   y: number

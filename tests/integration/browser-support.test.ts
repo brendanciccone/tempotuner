@@ -76,7 +76,10 @@ describe("built stylesheet", () => {
   })
 
   it("gives every conic gradient a fallback for Firefox before 83", () => {
+    // There are none now that the metal is in pictures. This is for any that come
+    // back, and the first line fails if the search ever stops finding them.
     const rules = css.match(/[^{}]+\{[^{}]*conic-gradient[^{}]*\}/g) ?? []
+    expect(rules.length > 0).toBe(css.includes("conic-gradient"))
     for (const rule of rules) {
       expect(rule).toMatch(/background(?:-image)?:(?:(?!conic)[^;])+;background(?:-image)?:[^;]*conic-gradient/)
     }

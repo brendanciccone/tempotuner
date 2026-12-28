@@ -726,5 +726,6 @@ PARTS = {
 }
 
 if __name__ == "__main__":
+    # The grey card is no part: it only prints how true the exposure is, when asked for.
     for part in sys.argv[1:] or [part for part in PARTS if part != "grey-card"]:
         PARTS[part](part)

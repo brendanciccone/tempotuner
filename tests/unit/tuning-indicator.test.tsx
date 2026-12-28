@@ -1,5 +1,7 @@
 import { cleanup, render } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import type { ComponentProps } from "react"
+import { afterEach, describe, expect, expectTypeOf, it } from "vitest"
+import { ScaleFigure, figureReach } from "@/components/tuner/scale-figure"
 import { TuningIndicator } from "@/components/tuner/tuning-indicator"
 import {
   DEFAULT_A4_FREQ,
@@ -179,6 +181,12 @@ describe("meter scale", () => {
     const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)
     const figures = [...container.querySelectorAll("[data-testid='scale-figure']")]
     expect(figures.map((figure) => figure.getAttribute("data-value"))).toEqual(["50", "30", "10", "0", "10", "30", "50"])
+  })
+
+  it("takes only the numbers that there are figures for", () => {
+    // A 2 or a 7 would crash the page. Checked by "astro check", not when the tests run.
+    expectTypeOf<ComponentProps<typeof ScaleFigure>["value"]>().toEqualTypeOf<0 | 10 | 30 | 50>()
+    expectTypeOf(figureReach).parameter(0).toEqualTypeOf<0 | 10 | 30 | 50>()
   })
 
   it("throws one soft shadow from the needle, straight down", () => {

@@ -220,7 +220,7 @@ interface SmallReadoutProps {
   value: number
   /** How many digits there are before the point, lit or not. */
   digits: number
-  decimals?: number
+  decimals?: 0 | 1
   /** Whether it takes a plus or a minus, which has a place of its own in front. */
   isSigned?: boolean
   className?: string
@@ -258,7 +258,7 @@ export const SmallReadout = ({ value, digits, decimals = 0, isSigned = false, cl
     cannot spell stays dark, so say the words in text beside it. */
 export const SegmentText = ({ text, className }: { text: string; className?: string }) => (
   <span className="flex flex-wrap justify-end gap-x-2 gap-y-1.5 narrow:gap-x-1.5">
-    {text.toUpperCase().split(" ").map((word, at) => {
+    {text.toUpperCase().split(" ").filter(Boolean).map((word, at) => {
       const segments = [...word].flatMap((character, index) => {
         // A figure takes the same bars. Its middle one is in two halves elsewhere.
         const lit = LETTERS[character] ?? (GLYPHS[character] ?? "").replace("gh", "g")

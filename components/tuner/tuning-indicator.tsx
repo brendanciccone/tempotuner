@@ -1,4 +1,4 @@
-import { ScaleFigure, figureReach } from "@/components/tuner/scale-figure"
+import { ScaleFigure, type ScaleNumber, figureReach } from "@/components/tuner/scale-figure"
 import { WORDMARK } from "@/components/wordmark"
 import { cn } from "@/lib/utils"
 import { inTuneWindow, METER_RANGE_CENTS, STAYS_IN_TUNE_CENTS } from "@/utils/note-utils"
@@ -35,16 +35,24 @@ const STRIPE_RADIUS = SCALE_RADIUS - 5.6
 /** Where the last stripe ends. */
 const SCALE_FOOT = STRIPE_RADIUS - (STRIPES.length - 0.5) * STRIPE_WIDTH
 
-const LABELS = [-50, -30, -10, 0, 10, 30, 50]
+const LABELS: { at: number; value: ScaleNumber }[] = [
+  { at: -50, value: 50 },
+  { at: -30, value: 30 },
+  { at: -10, value: 10 },
+  { at: 0, value: 0 },
+  { at: 10, value: 10 },
+  { at: 30, value: 30 },
+  { at: 50, value: 50 },
+]
 /** Every five cents. */
 const TICKS = Array.from({ length: 21 }, (_, index) => index * 5 - METER_RANGE_CENTS)
-const tickAt = (at: number) => (LABELS.includes(at) ? TICK.numbered : at % 10 === 0 ? TICK.ten : TICK.five)
+const tickAt = (at: number) => (LABELS.some((label) => label.at === at) ? TICK.numbered : at % 10 === 0 ? TICK.ten : TICK.five)
 
 /** Where a number goes: beyond its tick by the same clear space wherever it is on
     the arc, although it is wider than it is tall. */
-const labelAt = (at: number) => {
+const labelAt = ({ at, value }: (typeof LABELS)[number]) => {
   const radians = (angleOf(at) * Math.PI) / 180
-  const reach = figureReach(Math.abs(at))
+  const reach = figureReach(value)
   return pointAt(at, SCALE_RADIUS + TICK.numbered.length + 5 + Math.hypot(Math.sin(radians) * reach.x, Math.cos(radians) * reach.y))
 }
 
@@ -141,8 +149,8 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
               />
             )
           })}
-          {LABELS.map((at) => (
-            <ScaleFigure key={at} value={Math.abs(at)} {...labelAt(at)} />
+          {LABELS.map((label) => (
+            <ScaleFigure key={label.at} value={label.value} {...labelAt(label)} />
           ))}
           <path d={`M 38 140 h 13 M ${WIDTH - 51} 140 h 13 m -6.5 -6.5 v 13`} fill="none" stroke="currentColor" strokeWidth={2.4} />
           {/* In the two lower corners, where the needle never covers them. */}

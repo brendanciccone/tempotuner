@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react"
-import type { ReactElement } from "react"
-import { afterEach, describe, expect, it } from "vitest"
+import type { ComponentProps, ReactElement } from "react"
+import { afterEach, describe, expect, expectTypeOf, it } from "vitest"
 import { NoteDisplay } from "@/components/tuner/note-display"
 import { SegmentDisplay, SegmentText, SmallReadout } from "@/components/ui/segment-display"
 import { readSegments } from "@/tests/helpers/read-segments"
@@ -63,6 +63,17 @@ describe("lit lettering", () => {
     expect(alike).toEqual([])
   })
 
+  it("draws nothing for no words, rather than a picture less than nothing wide", () => {
+    for (const text of ["", " ", "Tune  up"]) {
+      const { container } = render(<SegmentText text={text} />)
+      const widths = [...container.querySelectorAll("svg")].map((svg) => Number(svg.getAttribute("viewBox")?.split(" ")[2]))
+      const words = container.querySelectorAll(".segments-lit").length
+      cleanup()
+      expect(words, text).toBe(text.split(" ").filter(Boolean).length)
+      expect(widths.every((width) => width > 0), text).toBe(true)
+    }
+  })
+
   it("lights every character of what the tuner has to say", () => {
     for (const text of ["In tune", "Tune up", "Tune down", "Play a note", "Playing A4", "Not listening", "Standby", "Starting", "Tone failed"]) {
       expect(spell(text).map((word) => word.length), text).toEqual(text.split(" ").map((word) => word.length))
@@ -71,6 +82,11 @@ describe("lit lettering", () => {
 })
 
 describe("small readout", () => {
+  it("takes no more decimals than it is used with, as toFixed throws for some", () => {
+    // Checked by "astro check", not when the tests run.
+    expectTypeOf<ComponentProps<typeof SmallReadout>["decimals"]>().toEqualTypeOf<0 | 1 | undefined>()
+  })
+
   const show = (readout: ReactElement) => {
     const { container } = render(readout)
     const reading = readSegments(container)
