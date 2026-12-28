@@ -177,7 +177,7 @@ interface SmallReadoutProps {
   /** How many digits there are before the point, lit or not. */
   digits: number
   decimals?: number
-  /** Whether a place is kept in front for a plus or a minus. */
+  /** Whether it takes a plus or a minus, which has a place of its own in front. */
   isSigned?: boolean
   className?: string
 }
@@ -185,7 +185,9 @@ interface SmallReadoutProps {
 /** A number in small LED digits, for a reading beside its printed unit. */
 export const SmallReadout = ({ value, digits, decimals = 0, isSigned = false, className }: SmallReadoutProps) => {
   const [whole, fraction = ""] = Math.abs(value).toFixed(decimals).split(".")
-  const characters = [...whole.padStart(digits), ...fraction]
+  // Places are kept for a sign and the digits after it, so a single figure takes a
+  // nought in front, or the sign would stand off on its own.
+  const characters = [...(isSigned ? whole.padStart(digits, "0") : whole.padStart(digits)), ...fraction]
   const first = isSigned ? 1 : 0
   const pointAfter = characters.length - fraction.length
   const placeOf = (index: number) => (first + index) * ADVANCE + (fraction && index >= pointAfter ? POINT_ROOM : 0)

@@ -54,22 +54,24 @@ const LAMPS = [
 ] as const
 
 /** Pointing straight up, and tapering towards the scale. It runs on below the
-    pivot, so it always reaches the cover at the foot of the window. */
+    pivot, so it always reaches the foot of the window, or the cover there. */
 const needle = (tip: number, foot: number) => {
-  return `M ${PIVOT.x - foot} ${PIVOT.y + 20} L ${PIVOT.x - tip} ${NEEDLE_TOP} h ${tip * 2} L ${PIVOT.x + foot} ${PIVOT.y + 20} Z`
+  return `M ${PIVOT.x - foot} ${FOOT} L ${PIVOT.x - tip} ${NEEDLE_TOP} h ${tip * 2} L ${PIVOT.x + foot} ${FOOT} Z`
 }
+const FOOT = PIVOT.y + 60
 const NEEDLE_TOP = PIVOT.y - SCALE_RADIUS - 14
 /** Half the width of the needle's shadow, which fades out to either side of it and,
     with the same stops around its end, beyond the tip. */
-const SHADOW = 6
-const SHADOW_STOPS = [[0, 0.32], [0.4, 0.1], [1, 0]].map(([offset, opacity]) => (
+const SHADOW = 5.5
+const SHADOW_STOPS = [[0, 0.4], [0.4, 0.14], [1, 0]].map(([offset, opacity]) => (
   <stop key={offset} offset={offset} stopColor="var(--dial-print)" stopOpacity={opacity} />
 ))
 const NEEDLE_CLASS = "transition-transform duration-150 ease-out motion-reduce:transition-none"
 
 const VIEW_BOX = `0 0 ${WIDTH} ${HEIGHT}`
-/** A window taller than the drawing leaves a third of what is spare above it. */
-const WINDOW_CLASS = "grid grid-cols-1 grid-rows-[1fr_auto_2fr]"
+/** A window taller than the drawing leaves some of what is spare below it, but not
+    so much that the cover at its foot stops hiding the pivot. */
+const WINDOW_CLASS = "grid grid-cols-1 grid-rows-[4fr_auto_5fr]"
 const DIAL_CLASS = "block w-full [grid-area:2/1] short:max-h-[max(8rem,calc(100vh-12rem))]"
 
 interface TuningIndicatorProps {
@@ -154,9 +156,9 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
             {/* The shadow is shifted outside the rotation, so it falls straight
                 down wherever the needle points. Its softness is in its fill,
                 because Safari ignores a blur on part of a drawing. */}
-            <g data-testid="needle-shadow" transform="translate(0 8)" className="forced-colors:hidden">
+            <g data-testid="needle-shadow" transform="translate(0 9)" className="forced-colors:hidden">
               <g className={NEEDLE_CLASS} style={needleStyle}>
-                <path d={`M ${PIVOT.x - SHADOW} ${NEEDLE_TOP} h ${SHADOW * 2} V ${PIVOT.y + 20} h ${-SHADOW * 2} Z`} fill="url(#needle-shadow)" />
+                <path d={`M ${PIVOT.x - SHADOW} ${NEEDLE_TOP} h ${SHADOW * 2} V ${FOOT} h ${-SHADOW * 2} Z`} fill="url(#needle-shadow)" />
                 <path d={`M ${PIVOT.x - SHADOW} ${NEEDLE_TOP} a ${SHADOW} ${SHADOW} 0 0 1 ${SHADOW * 2} 0 Z`} fill="url(#needle-shadow-end)" />
               </g>
             </g>

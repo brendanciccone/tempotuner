@@ -182,6 +182,15 @@ describe("meter scale", () => {
     expect(turning.indexOf(needle as SVGElement)).toBe(1)
   })
 
+  it("runs the needle on below its pivot to the foot of the tallest window", () => {
+    // In High Contrast there is no cover, and in a tall window it ended in mid-air.
+    const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)
+    const needle = container.querySelector<SVGElement>("[data-testid='needle']")
+    const foot = Number(/^M [\d.]+ ([\d.]+)/.exec(needle?.getAttribute("d") ?? "")?.[1])
+    const height = Number(needle?.closest("svg")?.getAttribute("viewBox")?.split(" ")[3])
+    expect(foot).toBeGreaterThan(height + 52)
+  })
+
   it("prints nothing that the needle covers when a note is in tune", () => {
     // The name and "Cents" were on the centre line, cut through by the needle.
     const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)

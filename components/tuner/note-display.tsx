@@ -34,18 +34,21 @@ interface ReadingProps {
   children: ReactNode
 }
 
-/** One line of the reading: the number in segments, and its unit, which never
-    changes, as a legend. The words lie over it, unseen, so that a finger feeling its
-    way around the screen finds them where the number is. */
-const Reading = ({ text, unit, isSecond = false, children }: ReadingProps) => (
-  <>
-    <p className={cn("col-span-full col-start-1 w-full self-stretch opacity-0", isSecond ? "row-start-2" : "row-start-1")}>{text}</p>
-    <div className={cn("col-start-1", isSecond ? "row-start-2" : "row-start-1")}>{children}</div>
-    <span aria-hidden="true" className={cn("col-start-2", isSecond ? "row-start-2" : "row-start-1")}>
-      {unit}
-    </span>
-  </>
-)
+/** One line of the reading: the unit, printed on the glass, and the number, lit in
+    segments. The words lie over both, unseen, so that a finger feeling its way
+    around the screen finds them where the number is. */
+const Reading = ({ text, unit, isSecond = false, children }: ReadingProps) => {
+  const row = isSecond ? "row-start-2" : "row-start-1"
+  return (
+    <>
+      <p className={cn("relative z-1 col-span-full col-start-1 w-full self-stretch overflow-hidden opacity-0", row)}>{text}</p>
+      <span aria-hidden="true" className={cn("lens-print col-start-1 justify-self-start", row)}>
+        {unit}
+      </span>
+      <div className={cn("col-start-2", row)}>{children}</div>
+    </>
+  )
+}
 
 export function NoteDisplay({
   className,
@@ -85,7 +88,7 @@ export function NoteDisplay({
       {/* With the text enlarged there is no room beside the letter, and the
           reading goes under it. It keeps the height of a full reading, with the
           status at the foot, so nothing moves when a note starts or stops. */}
-      <div className="flex min-h-[5.875rem] min-w-[7.75rem] flex-1 flex-col justify-end text-right text-lg leading-tight font-medium tracking-[0.01em] tabular-nums narrow:min-h-[4.75rem] narrow:min-w-[6.25rem]">
+      <div className="flex min-h-[5.875rem] min-w-[8rem] flex-1 flex-col justify-end text-right text-lg leading-tight font-medium tracking-[0.01em] tabular-nums narrow:min-h-[5rem] narrow:min-w-[min(100%,6.25rem)]">
         {letter !== "-" && (
           <span className="sr-only">
             {letter}
@@ -93,7 +96,7 @@ export function NoteDisplay({
           </span>
         )}
         {frequency !== null && (
-          <div className="mb-1.5 grid grid-cols-[1fr_auto] items-baseline justify-items-end gap-x-2 gap-y-2 text-base leading-none narrow:gap-x-1.5">
+          <div className="mb-1.5 ml-auto grid w-max grid-cols-[auto_auto] items-baseline justify-items-end gap-x-3 gap-y-2 text-base leading-none narrow:gap-x-1.5">
             <Reading text={`${frequency.toFixed(1)} Hz`} unit="Hz">
               <SmallReadout value={frequency} digits={4} decimals={1} className={READOUT_SIZE} />
             </Reading>

@@ -55,7 +55,7 @@ export function TunerSettings({
             A4 reference
           </span>
           <div className="ml-auto flex items-center gap-2 narrow:w-full" role="group" aria-labelledby="reference-freq-label">
-            <Button size="icon" onClick={() => onAdjustReferenceFreq(-0.5)} disabled={referenceFreq <= MIN_A4_FREQ}>
+            <Button size="icon" className="narrow:shrink" onClick={() => onAdjustReferenceFreq(-0.5)} disabled={referenceFreq <= MIN_A4_FREQ}>
               <Sign of="minus" />
               <span className="sr-only">Decrease reference frequency</span>
             </Button>
@@ -64,15 +64,15 @@ export function TunerSettings({
             <div
               aria-live="polite"
               aria-atomic="true"
-              className="lens [--glow-x:50%] flex h-11 w-24 items-center justify-center text-[0.9375rem] leading-none font-medium narrow:flex-1"
+              className="lens [--glow-x:50%] flex h-11 w-24 shrink-0 items-center justify-center text-[0.9375rem] leading-none font-medium narrow:flex-1"
             >
-              <span className="absolute top-0 right-0 bottom-0 left-0 overflow-hidden opacity-0">{referenceFreq.toFixed(1)} Hz</span>
+              <span className="absolute top-0 right-0 bottom-0 left-0 z-1 overflow-hidden opacity-0">{referenceFreq.toFixed(1)} Hz</span>
               <span className="flex items-baseline gap-1.5" aria-hidden="true">
                 <SmallReadout value={referenceFreq} digits={3} decimals={1} />
-                Hz
+                <span className="lens-print">Hz</span>
               </span>
             </div>
-            <Button size="icon" onClick={() => onAdjustReferenceFreq(0.5)} disabled={referenceFreq >= MAX_A4_FREQ}>
+            <Button size="icon" className="narrow:shrink" onClick={() => onAdjustReferenceFreq(0.5)} disabled={referenceFreq >= MAX_A4_FREQ}>
               <Sign of="plus" />
               <span className="sr-only">Increase reference frequency</span>
             </Button>

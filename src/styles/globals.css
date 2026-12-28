@@ -37,6 +37,7 @@
   --led-core: #ff6f50;
   --led-hot: #ffa27c;
   --led-off: #44190f;
+  --lens-print: #b3a591;
 
   /* Meter dial */
   --dial: #f5e4bb;
@@ -101,6 +102,7 @@
   --color-lens: var(--lens);
   --color-led: var(--led);
   --color-led-off: var(--led-off);
+  --color-lens-print: var(--lens-print);
   --color-dial: var(--dial);
   --color-dial-print: var(--dial-print);
   --color-panel-red: var(--red);
@@ -327,11 +329,17 @@
       radial-gradient(60% 110% at var(--glow-x, 24%) 50%, rgba(255, 84, 48, 0.13), transparent),
       linear-gradient(180deg, #120705, var(--lens) 45%, #220f0a);
     color: var(--led);
-    /* A legend with a lamp behind it: evenly lit, with a small halo. */
+    /* The status is a legend with a lamp behind it: evenly lit, with a small halo. */
     text-shadow: 0 0 2px rgba(255, 82, 48, 0.45), 0 0 9px rgba(255, 72, 40, 0.4);
     /* The display is behind the panel, so its light stays in the window. The rim's
        picture reaches 4px outside the box. */
     clip-path: inset(-4px round 11px);
+  }
+
+  /* A unit never changes, so it is not lit: it is printed on the glass. */
+  .lens-print {
+    color: var(--lens-print);
+    text-shadow: none;
   }
 
   /* The softbox, reflected in the glass over whatever is lit behind it: broad,
@@ -366,13 +374,12 @@
 
   /* A tight glow, because a wide one closes the gaps in a digit this small. */
   .segments-small.segments-lit {
-    fill: var(--led-core);
     stroke: none;
     filter: drop-shadow(0 0 2px rgba(255, 72, 40, 0.55));
   }
 
   .segments-small.segments-off {
-    opacity: 0.4;
+    opacity: 0.25;
   }
 
   .sign-lit {
@@ -851,6 +858,7 @@
     --led-core: CanvasText;
     --led-hot: CanvasText;
     --led-off: Canvas;
+    --lens-print: CanvasText;
     --dial: Canvas;
     --dial-print: CanvasText;
     --red: CanvasText;

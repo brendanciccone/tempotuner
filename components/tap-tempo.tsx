@@ -218,7 +218,7 @@ export default function TapTempo() {
           <div className="lens flex items-baseline justify-between gap-4 px-5 py-4" data-testid="bpm-readout">
             <SegmentDisplay value={readout.padStart(3)} className="h-20 narrow:h-16 sm:h-24" />
             <span className="sr-only">{readout}</span>
-            <span className="text-lg leading-0 font-medium">BPM</span>
+            <span className="lens-print text-lg leading-0 font-medium">BPM</span>
           </div>
 
           {/* A real <button>, so focus and activation are the browser's. Its

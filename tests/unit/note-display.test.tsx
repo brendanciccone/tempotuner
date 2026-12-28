@@ -40,7 +40,7 @@ describe("small readout", () => {
 
   it("lights a plus, a minus and, at zero, neither", () => {
     const signed = (cents: number) => show(<SmallReadout value={cents} digits={2} isSigned />).text
-    expect([12, 8, 0, -8, -50].map(signed)).toEqual(["+12", "+8", "0", "-8", "-50"])
+    expect([12, 8, 0, -8, -50].map(signed)).toEqual(["+12", "+08", "00", "-08", "-50"])
   })
 
   it("keeps every digit in its place as the reading grows", () => {
@@ -91,9 +91,12 @@ describe("note display", () => {
   it("lights the same reading as it says, once for each", () => {
     const { container } = render(<NoteDisplay note="E2" frequency={82.6} cents={4} tuningStatus="sharp" />)
     const [frequency, cents] = [...container.querySelectorAll(".segments-small.segments-lit")].map((drawing) => readSegments(drawing.parentElement as Element).text)
-    expect([frequency, cents]).toEqual(["82.6", "+4"])
+    expect([frequency, cents]).toEqual(["82.6", "+04"])
     expect(screen.getByText("82.6 Hz")).toBeInTheDocument()
     expect(screen.getByText("+4 cents")).toBeInTheDocument()
+    // The words lie over the digits, not under them, where a screen reader that is
+    // led by a finger would find only a drawing.
+    for (const text of ["82.6 Hz", "+4 cents"]) expect(screen.getByText(text)).toHaveClass("relative", "z-1")
     // The units beside the digits are not read out a second time.
     for (const unit of ["Hz", "cents"]) expect(screen.getByText(unit)).toHaveAttribute("aria-hidden", "true")
   })

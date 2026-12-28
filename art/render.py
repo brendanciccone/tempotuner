@@ -448,19 +448,32 @@ def knob(name):
 
 def meter_cover(name):
     """The moulding at the foot of the meter that hides what the needle turns on: the
-    top of a low dome, whose middle is well below the window."""
+    top of a low dome, whose middle is well below the window, with the slotted screw
+    that sets the needle to zero."""
     width, height, radius, middle = 136, 40, 60, 36
     scene = reset()
     light_room(scene, 100)
     camera(scene, width, height, TILT)
     # The picture's lower edge is the window's, so the dome runs on past it.
     outline = lambda x, y: np.hypot(x, y + middle + height / 2) - radius
+    screw_at, screw_size, turn = 9.2 - height / 2, 5.4, math.radians(24)
 
     def dome(x, y):
         depth = -outline(x, y)
-        return {"z": cap_profile(np.maximum(depth, 0), 10, 0.25, 5) + 5 * (1 - (1 - np.clip(depth / radius, 0, 1)) ** 2), "inside": depth > 0, "tint": srgb("#261d16"), "rough": 0.42}
+        z = cap_profile(np.maximum(depth, 0), 10, 0.25, 4) + 6 * (1 - (1 - np.clip(depth / radius, 0, 1)) ** 2)
+        # A step moulded in just inside the rim.
+        z -= 1.3 * smoothstep(5.2, 6.4, depth)
+        r = np.hypot(x, y - screw_at)
+        top = 15.4 + 0.9 * np.sqrt(np.clip(1 - (r / (screw_size + 0.6)) ** 2, 0, 1))
+        slot = 1 - smoothstep(0.75, 1.15, np.abs(x * math.sin(turn) - (y - screw_at) * math.cos(turn)))
+        is_screw, is_well = r < screw_size, r < screw_size + 1
+        z = np.where(is_well, z - 3.5, z)
+        z = np.where(is_screw, z + 3.2 + (top - 15.4) - 2 * slot, z)
+        is_metal = is_screw & (slot < 0.6)
+        tint = np.where(is_metal[..., None], srgb("#7f776b"), srgb("#261d16"))
+        return {"z": z, "inside": depth > 0, "tint": tint, "rough": np.where(is_metal, 0.42, 0.4), "metal": is_metal.astype(float)}
 
-    height_map(2 * radius + 4, 3 * height, dome, density=5, material=uber_material(sheen=0.28))
+    height_map(2 * radius + 4, 3 * height, dome, density=6, material=uber_material(sheen=0.3))
     panel_shadow(width, 4 * height)
     pixels = np.asarray(shoot(scene)).astype(float)
     y, x = np.mgrid[0 : pixels.shape[0], 0 : pixels.shape[1]]

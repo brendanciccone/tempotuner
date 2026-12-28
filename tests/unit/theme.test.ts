@@ -60,6 +60,7 @@ describe("theme contrast", () => {
     ["--band-print", "--green"],
     ["--mustard", "--band"],
     ["--led", "--lens"],
+    ["--lens-print", "--lens"],
     ["--dial-print", "--dial"],
   ] as const
 
