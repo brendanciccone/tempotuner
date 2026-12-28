@@ -1,7 +1,7 @@
 import { ScaleFigure, figureReach } from "@/components/tuner/scale-figure"
 import { WORDMARK } from "@/components/wordmark"
 import { cn } from "@/lib/utils"
-import { inTuneWindow, METER_RANGE_CENTS } from "@/utils/note-utils"
+import { inTuneWindow, METER_RANGE_CENTS, STAYS_IN_TUNE_CENTS } from "@/utils/note-utils"
 
 // The dial, in SVG units. The needle turns on a pivot below the window.
 const WIDTH = 340
@@ -27,7 +27,8 @@ const arc = (from: number, to: number, radius: number) => {
 /** The numbered ticks are the longest and heaviest. */
 const TICK = { numbered: { length: 12, weight: 2.4 }, ten: { length: 9, weight: 1.7 }, five: { length: 5.5, weight: 1.1 } }
 
-/** The maker's three stripes, as under the header, following the scale. */
+/** The maker's three stripes, as under the header, put to work: they line the scale
+    where a note is out of tune, and stop at the widest that the green zone gets. */
 const STRIPES = ["stroke-panel-red", "stroke-panel-orange", "stroke-panel-mustard"]
 const STRIPE_WIDTH = 3.2
 const STRIPE_RADIUS = SCALE_RADIUS - 5.6
@@ -102,9 +103,16 @@ export function TuningIndicator({ cents, tuningStatus }: TuningIndicatorProps) {
             over anything without a position, so the needle's window has one. */}
         <svg viewBox={VIEW_BOX} className={cn(DIAL_CLASS, "ink")}>
           <g data-testid="stripes" fill="none" strokeWidth={STRIPE_WIDTH} className="forced-colors:hidden">
-            {STRIPES.map((colour, index) => (
-              <path key={colour} d={arc(-METER_RANGE_CENTS, METER_RANGE_CENTS, STRIPE_RADIUS - index * STRIPE_WIDTH)} className={colour} />
-            ))}
+            {STRIPES.map((colour, index) => {
+              const radius = STRIPE_RADIUS - index * STRIPE_WIDTH
+              return (
+                <path
+                  key={colour}
+                  d={`${arc(-METER_RANGE_CENTS, -STAYS_IN_TUNE_CENTS, radius)} ${arc(STAYS_IN_TUNE_CENTS, METER_RANGE_CENTS, radius)}`}
+                  className={colour}
+                />
+              )
+            })}
           </g>
           <path
             data-testid="in-tune-zone"

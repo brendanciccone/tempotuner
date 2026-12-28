@@ -335,6 +335,76 @@ def recess(name, rim, wall, depth, size=64, radius=6, margin=4):
     save(trim(shoot(scene), lambda x, y: outline(x, y, 0.9)), name)
 
 
+def door(name, size=64, radius=5, margin=8):
+    """The edge of a door that stands just proud of the panel, the gap around it and
+    the shadow it throws. It hangs a little high in its hole, so the gap is widest at
+    the foot. The rest stays clear, because it is painted like the panel."""
+    scene = reset()
+    light_room(scene, 100)
+    camera(scene, size + 2 * margin, size + 2 * margin)
+    outline = lambda x, y, grow=0.0: rounded_box(x, y, size + 2 * grow, size + 2 * grow, radius + grow)
+
+    def leaf(x, y):
+        inner = -outline(x, y)
+        depth = -outline(x, y - 0.5, -0.8)
+        z = cap_profile(np.maximum(depth, 0), 3, 0.2, 2)
+        is_gap = depth < 0
+        tint = np.where(is_gap[..., None], srgb("#17110c"), srgb("#d9d2c2"))
+        return {"z": np.where(is_gap, 0.04, z), "inside": inner > 0, "tint": tint, "rough": 0.5}
+
+    height_map(size + 2, size + 2, leaf, density=10)
+    panel_shadow(size, size)
+    # The face fades into the plate, whose colour runs from top to bottom.
+    pixels = np.asarray(feather(shoot(scene), margin)).astype(float)
+    height, width = pixels.shape[:2]
+    y, x = np.mgrid[0:height, 0:width]
+    inner = -outline((x + 0.5 - width / 2) / SCALE, (height / 2 - y - 0.5) / SCALE)
+    pixels[..., 3] *= 1 - smoothstep(2.4, 5, inner)
+    save(Image.fromarray(pixels.round().astype(np.uint8)), name)
+
+
+def scoop(name):
+    """The dish in the door that a thumb goes into to open it."""
+    width, height, margin = 44, 20, 2
+    scene = reset()
+    light_room(scene, 100)
+    camera(scene, width + 2 * margin, height + 2 * margin)
+
+    def dish(x, y):
+        inner = -rounded_box(x, y, width, height, height / 2)
+        z = -6.5 * np.sqrt(1 - (1 - np.clip(inner / 9.5, 0, 1)) ** 2)
+        return {"z": z, "inside": inner > -0.6, "tint": srgb("#d9d2c2"), "rough": 0.5}
+
+    height_map(width + 4, height + 4, dish, density=10)
+    blocker(lambda x, y: rounded_box(x, y, width + 0.4, height + 0.4, height / 2 + 0.2), 100)
+    save(trim(shoot(scene), lambda x, y: rounded_box(x, y, width, height, height / 2)), name)
+
+
+def grille(name):
+    """Two louvres of the loudspeaker's grille, one above the other, to repeat along
+    the panel. Each is pressed in at the top, so its floor slopes up into the light."""
+    pitch, height, slot_width, slot_height = 44, 24, 36, 6
+    scene = reset()
+    light_room(scene, 100)
+    camera(scene, pitch, height)
+
+    def slot(x, y, grow=0.0):
+        across = (x + pitch / 2) % pitch - pitch / 2
+        return rounded_box(across, np.abs(y) - height / 4, slot_width + 2 * grow, slot_height + 2 * grow, slot_height / 2 + grow)
+
+    def cut(x, y):
+        inner = -slot(x, y)
+        up = (y - np.where(y > 0, 1, -1) * height / 4) / slot_height + 0.5
+        floor = -1 - 8 * np.clip(up, 0, 1)
+        z = np.where(inner > 0.2, floor, -0.6 * smoothstep(-0.9, 0.2, inner))
+        depth = np.clip(up, 0, 1)[..., None]
+        tint = np.where((inner > 0.2)[..., None], srgb("#4b443b") * (1 - depth) + srgb("#0f0b08") * depth, srgb("#d9d2c2"))
+        return {"z": z, "inside": inner > -1.3, "tint": tint, "rough": 0.55}
+
+    height_map(3 * pitch, height + 2, cut, density=9)
+    save(trim(shoot(scene), lambda x, y: slot(x, y, 0.9)), name)
+
+
 def block(name, tint, size=72, radius=8, height=7, fillet=2.6, rough=0.5, margin=18, gasket=0.0, glow=None, sheen=0.5):
     """A flat-topped moulding: the meter's bezel, the menus and the tap pad."""
     scene = reset()
@@ -632,6 +702,9 @@ PARTS = {
     "stripes": stripes,
     "knob": knob,
     "meter-cover": meter_cover,
+    "door": door,
+    "scoop": scoop,
+    "grille": grille,
     "switch-cap": switch_cap,
     "lamp-red-off": lambda n: lamp(n, "#4a1710"),
     "lamp-red-on": lambda n: lamp(n, "#ff4422", glow="#ff3212", heat=(0.5, 0.25, 0.12)),

@@ -25,7 +25,7 @@ it("takes over the prerendered page when settings are saved", async () => {
   expect(container).toHaveTextContent("Bass tuner")
   expect(container).toHaveTextContent("442.0 Hz")
   // And lights it, which the text alone does not show.
-  const a4 = [...container.querySelectorAll(".segments-small.segments-lit")].map((drawing) => readSegments(drawing.parentElement as Element).text)
+  const a4 = [...container.querySelectorAll("[role='group'] .segments-small.segments-lit")].map((drawing) => readSegments(drawing.parentElement as Element).text)
   expect(a4).toEqual(["442.0"])
 
   await act(async () => root.unmount())

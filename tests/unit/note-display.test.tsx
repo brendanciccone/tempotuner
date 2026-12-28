@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import type { ReactElement } from "react"
 import { afterEach, describe, expect, it } from "vitest"
 import { NoteDisplay } from "@/components/tuner/note-display"
-import { SegmentDisplay, SmallReadout } from "@/components/ui/segment-display"
+import { SegmentDisplay, SegmentText, SmallReadout } from "@/components/ui/segment-display"
 import { readSegments } from "@/tests/helpers/read-segments"
 import { NOTES_FLAT, NOTES_SHARP } from "@/utils/note-utils"
 
@@ -20,6 +20,53 @@ describe("segment display", () => {
     const shapes = characters.map(litShape)
     expect(shapes.every((shape) => shape.length > 0)).toBe(true)
     expect(new Set(shapes).size).toBe(characters.length)
+  })
+})
+
+describe("lit lettering", () => {
+  /** What each character of each word lights. */
+  const spell = (text: string) => {
+    const { container } = render(<SegmentText text={text} />)
+    const words = [...container.querySelectorAll(".segments-lit")].map((word) => {
+      const characters: Record<string, string> = {}
+      for (const segment of word.querySelectorAll("polygon")) {
+        const place = segment.getAttribute("transform") ?? ""
+        characters[place] = `${characters[place] ?? ""}|${segment.getAttribute("points")}`
+      }
+      return Object.values(characters)
+    })
+    cleanup()
+    return words
+  }
+
+  it("draws every letter so that it can be told from the rest", () => {
+    // By what is lit, not by which segments are: a B with a bar hidden behind its
+    // upright was a D to look at, and both are strings of a guitar.
+    const isInside = (x: number, y: number, corners: number[][]) =>
+      corners.reduce((inside, [x1, y1], index) => {
+        const [x2, y2] = corners[(index + 1) % corners.length]
+        return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !inside : inside
+      }, false)
+    const STEP = 2
+    const lit = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter) => {
+      const segments = (spell(letter)[0]?.[0] ?? "").split("|").filter(Boolean).map((points) => points.split(" ").map((point) => point.split(",").map(Number)))
+      const area = Array.from({ length: 1352 }, (_, index) => segments.some((corners) => isInside((index % 26) * STEP + 1, Math.floor(index / 26) * STEP + 1, corners)))
+      return { letter, area }
+    })
+    const alike = lit.flatMap((one, index) =>
+      lit.slice(index + 1).filter((other) => {
+        const difference = one.area.filter((isLit, at) => isLit !== other.area[at]).length * STEP * STEP
+        // About half of one bar.
+        return difference < 250
+      }).map((other) => one.letter + other.letter),
+    )
+    expect(alike).toEqual([])
+  })
+
+  it("lights every character of what the tuner has to say", () => {
+    for (const text of ["In tune", "Tune up", "Tune down", "Play a note", "Playing A4", "Not listening", "Standby", "Starting", "Tone failed"]) {
+      expect(spell(text).map((word) => word.length), text).toEqual(text.split(" ").map((word) => word.length))
+    }
   })
 })
 
@@ -122,7 +169,11 @@ describe("note display", () => {
   it("does not ask for a note while the app cannot hear one", () => {
     render(<NoteDisplay note={null} frequency={null} cents={0} tuningStatus={null} idleText="Standby" />)
 
-    expect(screen.getByRole("status")).toHaveTextContent("Standby")
+    const status = screen.getByRole("status")
+    expect(status).toHaveTextContent("Standby")
+    // Lit in segments, with the word itself over them for screen readers.
+    expect(status).toHaveClass("z-1", "opacity-0")
+    expect(status.parentElement?.querySelectorAll(".segments-lit polygon").length).toBeGreaterThan(20)
   })
 
   it("asks for a note when nothing is heard", () => {

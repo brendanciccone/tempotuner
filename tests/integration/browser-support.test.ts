@@ -97,7 +97,7 @@ describe("built stylesheet", () => {
     expect(css).not.toContain("assets/panel/")
 
     const [normal] = source.split("@media (forced-colors: active)")
-    for (const part of ["unit", "stripes", "screw", "lens", "switch-slot", "bezel", "dial", "lamp", "key", "pad", "knob", "switch-cap"]) {
+    for (const part of ["unit", "stripes", "screw", "lens", "switch-slot", "bezel", "dial", "lamp", "key", "pad", "knob", "switch-cap", "meter-cover", "grille", "scoop", "tray"]) {
       const rule = normal.match(new RegExp(`^ {2}\\.${part}(?:,[^{]*)? \\{([^}]*)\\}`, "m"))?.[1] ?? ""
       expect(rule, part).toMatch(/background:[^;]*(?:gradient\(|var\(--|#[0-9a-f]{6})/)
     }

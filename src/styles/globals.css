@@ -245,6 +245,74 @@
     background-image: url("../assets/panel/screw-right.webp"), radial-gradient(circle, #c4bdb0 38%, #2c261f 42% 52%, transparent 55%);
   }
 
+  /* Louvres pressed into the plate. As many as fit, never a part of one. */
+  .grille {
+    /* Short of the picture's round ends, or its corners would show past them. */
+    --louvre: linear-gradient(90deg, transparent 17%, #4a4238 17% 83%, transparent 83%);
+    flex: 1;
+    height: 24px;
+    background:
+      url("../assets/panel/grille.webp") 0 0 / 44px 24px round,
+      var(--louvre) 0 3px / 44px 5px round no-repeat,
+      var(--louvre) 0 15px / 44px 5px round no-repeat;
+  }
+
+  /* A door in the plate and painted with it, so only its edge and the dish for a
+     thumb are pictures. Open, it lies back out of the light. */
+  .door {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 6px 12px 6px 16px;
+    border: 1px solid #1d1712;
+    border-radius: 5px;
+    border-image: url("../assets/panel/door.webp") 48 / 16px / 8px;
+    text-align: left;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .scoop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 48px;
+    height: 24px;
+    border-radius: 12px;
+    background:
+      var(--paint),
+      url("../assets/panel/scoop.webp") center / 100% 100% no-repeat,
+      linear-gradient(180deg, #8d8472, #e9e2d2);
+    background-blend-mode: soft-light, normal, normal;
+  }
+
+  .door-open {
+    background: linear-gradient(180deg, rgba(20, 12, 4, 0.2), rgba(20, 12, 4, 0.1));
+  }
+
+  /* The compartment under it, with a printed card in the bottom. */
+  .tray {
+    position: relative;
+    margin-top: 6px;
+    border: 2px solid transparent;
+    border-radius: 7px;
+    border-image: url("../assets/panel/recess.webp") 54 fill / 18px / 4px;
+    padding: 12px 16px 14px;
+    background: linear-gradient(180deg, #ddd4c0, #ece5d5 30%);
+  }
+
+  /* Every pixel counts where the text is large for the screen. */
+  @variant narrow {
+    .tray {
+      padding-right: 6px;
+      padding-left: 6px;
+    }
+  }
+
   /* --- Lettering ---------------------------------------------------------- */
 
   /* Print, and anything drawn like it: thin where the grain of the surface comes
@@ -329,8 +397,6 @@
       radial-gradient(60% 110% at var(--glow-x, 24%) 50%, rgba(255, 84, 48, 0.13), transparent),
       linear-gradient(180deg, #120705, var(--lens) 45%, #220f0a);
     color: var(--led);
-    /* The status is a legend with a lamp behind it: evenly lit, with a small halo. */
-    text-shadow: 0 0 2px rgba(255, 82, 48, 0.45), 0 0 9px rgba(255, 72, 40, 0.4);
     /* The display is behind the panel, so its light stays in the window. The rim's
        picture reaches 4px outside the box. */
     clip-path: inset(-4px round 11px);
@@ -339,7 +405,6 @@
   /* A unit never changes, so it is not lit: it is printed on the glass. */
   .lens-print {
     color: var(--lens-print);
-    text-shadow: none;
   }
 
   /* The softbox, reflected in the glass over whatever is lit behind it: broad,
@@ -888,6 +953,8 @@
   .dial,
   .key,
   .pad,
+  .door,
+  .tray,
   .step,
   .knob,
   .knob-cap,
@@ -904,14 +971,12 @@
   .dial,
   .key,
   .pad,
+  .door,
+  .tray,
   .step,
   .knob,
   .switch-slot {
     border: 2px solid CanvasText;
-  }
-
-  .lens {
-    text-shadow: none;
   }
 
   .segments-lit,
@@ -937,6 +1002,8 @@
   .bezel,
   .lens,
   .pad,
+  .door,
+  .tray,
   .switch-slot,
   .switch-cap {
     /* Not "border-image: none", which the build's minifier empties. */
@@ -944,6 +1011,7 @@
   }
 
   .screw,
+  .grille,
   .meter-cover,
   .key::before,
   .key::after,
@@ -958,6 +1026,10 @@
   .pad::after,
   .knob::before {
     display: none;
+  }
+
+  .scoop {
+    background: none;
   }
 
   .knob-pointer {

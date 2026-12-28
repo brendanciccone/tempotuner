@@ -133,6 +133,26 @@ describe("meter agrees with the classifier", () => {
 describe("meter scale", () => {
   const turnOf = (line: Element) => Number(/rotate\((-?[\d.]+)/.exec(line.getAttribute("transform") ?? "")?.[1])
 
+  it("lines the scale with stripes on both sides, never under the green zone", () => {
+    // They once ran the whole way, with red under the green zone.
+    for (const status of ["in-tune", "sharp", null] as const) {
+      const { container, unmount } = render(<TuningIndicator cents={0} tuningStatus={status} />)
+      const centsAt = (x: number, y: number) => (Math.atan2(x - 170, 232 - y) * 180) / Math.PI / 0.9
+      const endsOf = (selector: string) =>
+        [...container.querySelectorAll(selector)].map((path) =>
+          [...(path.getAttribute("d") ?? "").matchAll(/M ([\d.]+) ([\d.]+) A [\d.]+ [\d.]+ 0 0 1 ([\d.]+) ([\d.]+)/g)].flatMap(([, ...at]) => {
+            const [x1, y1, x2, y2] = at.map(Number)
+            return [Math.round(centsAt(x1, y1)), Math.round(centsAt(x2, y2))]
+          }),
+        )
+      expect(endsOf("[data-testid='stripes'] path")).toEqual(Array(3).fill([-50, -5, 5, 50]))
+      const [[from, to]] = endsOf("[data-testid='in-tune-zone']")
+      expect(from).toBeGreaterThanOrEqual(-5)
+      expect(to).toBeLessThanOrEqual(5)
+      unmount()
+    }
+  })
+
   it("runs the tick at each end through the arc and the stripes", () => {
     // The arc and the end ticks once met corner to corner, which left a notch
     // in both. A tick that crosses the arc has no corner to leave one in.

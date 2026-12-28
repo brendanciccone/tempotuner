@@ -88,6 +88,47 @@ const GLYPHS: Record<string, string> = {
   " ": "",
 }
 
+/** Small lettering is narrower than the digits, so that a message fits on one line,
+    and stouter. */
+const LETTER = 16
+const [LETTER_RIGHT, LETTER_WIDTH, LETTER_ADVANCE] = [45, 52, 63]
+const LETTER_CENTRE = (LEFT + LETTER_RIGHT) / 2
+/** From a corner to the middle, where two of them join up. */
+const diagonal = (dx: 1 | -1, dy: 1 | -1): string =>
+  [[9.5, 34], [9.5, 8], [0, -13], [0, 13]].map(([x, y]) => `${LETTER_CENTRE + dx * x},${MIDDLE + dy * y}`).join(" ")
+const LETTER_SEGMENTS: Record<string, string> = {
+  a: horizontal(LEFT, LETTER_RIGHT, TOP, LETTER),
+  b: vertical(LETTER_RIGHT, TOP, MIDDLE, LETTER),
+  c: vertical(LETTER_RIGHT, MIDDLE, BOTTOM, LETTER),
+  d: horizontal(LEFT, LETTER_RIGHT, BOTTOM, LETTER),
+  e: vertical(LEFT, MIDDLE, BOTTOM, LETTER),
+  f: vertical(LEFT, TOP, MIDDLE, LETTER),
+  g: horizontal(LEFT, LETTER_RIGHT, MIDDLE, LETTER),
+  /** The right half of the middle bar, and the foot of an upright. */
+  h: horizontal(LETTER_CENTRE - 6, LETTER_RIGHT, MIDDLE, LETTER),
+  j: vertical(LETTER_CENTRE, MIDDLE + 5, BOTTOM, LETTER),
+  /** An I and a T, which are easily taken for each other: the full height, and the
+      full width over an upright that goes down to the foot. */
+  o: vertical(LETTER_CENTRE, TOP - 7, BOTTOM + 7, LETTER),
+  s: block(LEFT - 7, TOP - 7, LETTER_RIGHT + 7, TOP + 7),
+  t: vertical(LETTER_CENTRE, TOP + 3, BOTTOM + 7, LETTER),
+  /** The leg of an R, which is all that makes it one and not a P. */
+  r: `22,${MIDDLE + 9} 37,${MIDDLE + 9} ${LETTER_RIGHT + 8},${BOTTOM + 7} ${LETTER_RIGHT - 7},${BOTTOM + 7}`,
+  k: diagonal(-1, -1),
+  l: diagonal(1, -1),
+  m: diagonal(-1, 1),
+  n: diagonal(1, 1),
+}
+/** What shows unlit behind a letter. The rest would only be a smudge. */
+const LETTER_GHOST = "abcdefg"
+
+/** Capitals, but for b and d: as capitals they are too like 8 and 0, and each other. */
+const LETTERS: Record<string, string> = {
+  A: "abcefg", B: "cdefg", C: "adef", D: "bcdeg", E: "adefg", F: "aefg", G: "acdefh", H: "bcefg", I: "o",
+  J: "bcde", K: "efln", L: "def", M: "bcefkl", N: "bcefkn", O: "abcdef", P: "abefg", Q: "abcdefn", R: "abefgr",
+  S: "acdfg", T: "st", U: "bcdef", V: "eflm", W: "bcefmn", X: "klmn", Y: "bfgj", Z: "adlm",
+}
+
 interface Segment {
   key: string
   points: string
@@ -102,10 +143,12 @@ interface DrawingProps {
   width: number
   className?: string
   isSmall?: boolean
+  /** Whether one too long for its place may shrink onto its foot. */
+  canShrink?: boolean
 }
 
 /** Hidden from assistive tech: whoever renders it says the value in text. */
-const Drawing = ({ segments, width, className, isSmall = false }: DrawingProps) => {
+const Drawing = ({ segments, width, className, isSmall = false, canShrink = !isSmall }: DrawingProps) => {
   // Two drawings, one over the other, because Safari only applies a CSS filter
   // (the glow) to a whole <svg>, not to a group inside one.
   const draw = (isLit: boolean) => (
@@ -116,7 +159,8 @@ const Drawing = ({ segments, width, className, isSmall = false }: DrawingProps) 
       className={cn(
         "h-24 w-auto overflow-visible [grid-area:1/1]",
         isLit ? "segments-lit" : "segments-off",
-        isSmall ? "segments-small" : "max-w-full",
+        isSmall && "segments-small",
+        canShrink && "max-w-full",
         className,
       )}
     >
@@ -141,8 +185,8 @@ const Drawing = ({ segments, width, className, isSmall = false }: DrawingProps) 
   )
 
   return (
-    // A small one never shrinks: with the text enlarged it would shrink to nothing.
-    <div aria-hidden="true" className={cn("grid justify-items-start", isSmall ? "shrink-0" : "min-w-0 grid-cols-[minmax(0,1fr)]")}>
+    // A small number never shrinks: with the text enlarged it would shrink to nothing.
+    <div aria-hidden="true" className={cn("grid justify-items-start", canShrink ? "min-w-0 max-w-full grid-cols-[minmax(0,1fr)]" : "shrink-0")}>
       {draw(false)}
       {draw(true)}
     </div>
@@ -209,3 +253,23 @@ export const SmallReadout = ({ value, digits, decimals = 0, isSigned = false, cl
   }
   return <Drawing segments={segments} width={placeOf(characters.length - 1) + CELL_WIDTH} className={cn("h-[1.125rem]", className)} isSmall />
 }
+
+/** Words in small LED segments, in the capitals such displays have. What the display
+    cannot spell stays dark, so say the words in text beside it. */
+export const SegmentText = ({ text, className }: { text: string; className?: string }) => (
+  <span className="flex flex-wrap justify-end gap-x-2 gap-y-1.5 narrow:gap-x-1.5">
+    {text.toUpperCase().split(" ").map((word, at) => {
+      const segments = [...word].flatMap((character, index) => {
+        // A figure takes the same bars. Its middle one is in two halves elsewhere.
+        const lit = LETTERS[character] ?? (GLYPHS[character] ?? "").replace("gh", "g")
+        return [...new Set([...LETTER_GHOST, ...lit])].map((name) => ({
+          key: `${index}${name}`,
+          points: LETTER_SEGMENTS[name],
+          x: index * LETTER_ADVANCE,
+          isLit: lit.includes(name),
+        }))
+      })
+      return <Drawing key={at} segments={segments} width={(word.length - 1) * LETTER_ADVANCE + LETTER_WIDTH} className={cn("h-[1.125rem]", className)} isSmall canShrink />
+    })}
+  </span>
+)
