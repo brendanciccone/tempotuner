@@ -92,7 +92,7 @@ describe("built stylesheet", () => {
     // Safari 14.1 has no WebP before macOS Big Sur. There a part falls back to
     // the plain colour under its picture, so each one needs a colour of its own.
     const source = readFileSync(path.join(repoRoot, "src/styles/globals.css"), "utf8")
-    const used = new Set([...source.matchAll(/assets\/panel\/([\w-]+\.webp)/g)].map(([, file]) => file))
+    const used = new Set([...source.matchAll(/assets\/panel\/([\w-]+\.(?:webp|png))/g)].map(([, file]) => file))
     expect([...used].sort()).toEqual(readdirSync(path.join(repoRoot, "src/assets/panel")).sort())
     expect(css).not.toContain("assets/panel/")
 

@@ -127,6 +127,29 @@ describe("theme colours", () => {
     expect(lostClasses).toEqual([])
   })
 
+  // Pushed on, the cap ran into the end of its slot.
+  it("leaves as much slot beside a switch that is on as beside one that is off", () => {
+    const markup = readFileSync(path.join(repoRoot, "components/ui/switch.tsx"), "utf8")
+    const size = (utility: string, near: string) => Number(markup.match(new RegExp(`"[^"]*${near}[^"]* ${utility}-(\\d+)`))?.[1]) * 4
+    const border = Number(globalsCss.match(/\.switch-slot \{[^}]*border: (\d+)px/)?.[1])
+    const travel = Number(globalsCss.match(/\.switch-cap\[data-state="checked"\] \{\s*transform: translateX\(([\d.]+)rem\)/)?.[1]) * 16
+    expect(travel).toBe(size("w", "switch-slot") - 2 * border - 2 * size("p", "switch-slot") - size("w", "switch-cap"))
+  })
+
+  // Its mask cuts off a focus ring and an underline, and would thin out the
+  // cap or the glass along with the lettering on it.
+  it("inks the words on a control, never the control or a link", () => {
+    const inked = markupFiles.flatMap((file) =>
+      [...readFileSync(path.join(repoRoot, file), "utf8").matchAll(/<([\w.]+)\b(?:[^<>]|=>)*?["\s]ink[\s"][^<>]*>/g)].map(
+        ([tag, name]) => ({ file, name, tag }),
+      ),
+    )
+    expect(inked.length).toBeGreaterThan(15)
+    expect(
+      inked.filter(({ name, tag }) => /^(?:a|button|input|Button|SelectPrimitive\.(?:Trigger|Item))$/.test(name) || /text-link|"key|\blens\b/.test(tag)),
+    ).toEqual([])
+  })
+
   // In px, a larger default font size in the browser leaves two columns of
   // large text in a space that no longer holds them.
   it("switches layouts at widths that follow the reader's font size", () => {

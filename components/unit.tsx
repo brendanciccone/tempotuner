@@ -14,7 +14,10 @@ export const Unit = ({ nameTag: NameTag = "div", controls, children }: UnitProps
   <div className="unit w-full">
     <header className="band flex flex-col gap-4 px-4 py-4 sm:min-h-20 sm:flex-row sm:items-center sm:justify-between sm:px-6 short:min-h-0 short:py-2">
       <NameTag>
-        <Wordmark className="h-6 w-[13.75rem] md:h-8 md:w-[18.3125rem]" />
+        {/* The padding is for the tail of the p, which hangs below the drawing. */}
+        <span className="ink wordmark -mb-2 block pb-2">
+          <Wordmark className="h-6 w-[13.75rem] md:h-8 md:w-[18.3125rem]" />
+        </span>
       </NameTag>
       {controls}
     </header>

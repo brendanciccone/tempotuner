@@ -7,7 +7,7 @@ const Label = React.forwardRef<
   React.ComponentRef<typeof LabelPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root>
 >(({ className, ...props }, ref) => (
-  <LabelPrimitive.Root ref={ref} className={cn("text-base font-semibold", className)} {...props} />
+  <LabelPrimitive.Root ref={ref} className={cn("ink text-base font-semibold", className)} {...props} />
 ))
 Label.displayName = LabelPrimitive.Root.displayName
 

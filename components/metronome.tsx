@@ -492,7 +492,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange }: MetronomeProps) {
               className={cn("col-span-2 px-0 narrow:gap-2", isPlaying && "key-down")}
             >
               <span className="lamp" data-lit={isPlaying} aria-hidden="true" />
-              <span>
+              <span className="ink">
                 Start / Stop<span className="sr-only"> metronome</span>
               </span>
             </Button>
@@ -526,7 +526,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange }: MetronomeProps) {
             </Select>
 
             <Select value={timeSignature} onValueChange={handleTimeSignatureChange}>
-              <SelectTrigger className="min-w-0 gap-1 px-2.5 narrow:px-1.5" aria-label="Time signature">
+              <SelectTrigger className="min-w-0 gap-1 px-2.5 tracking-tight narrow:px-1.5" aria-label="Time signature">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -560,11 +560,11 @@ export function Metronome({ bpm: displayBpm, onBpmChange }: MetronomeProps) {
             aria-controls="delay-reverb-table"
             className="key flex h-11 w-full cursor-pointer items-center justify-between gap-3 pr-2.5 pl-4 text-left text-base font-semibold"
           >
-            Delay and reverb calculator
+            <span className="ink">Delay and reverb calculator</span>
             <svg
               viewBox="0 0 10 6"
               aria-hidden="true"
-              className={cn("w-2.5 shrink-0 fill-current", isNotesExpanded && "[transform:rotate(180deg)]")}
+              className={cn("ink w-2.5 shrink-0 fill-current", isNotesExpanded && "[transform:rotate(180deg)]")}
             >
               <path d="M0 0h10L5 6z" />
             </svg>
@@ -575,7 +575,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange }: MetronomeProps) {
           {/* Side by side on the columns above, and one list on a phone. */}
           <div className="grid split:grid-cols-2 split:gap-x-6">
             {[noteDurations.slice(0, 6), noteDurations.slice(6)].map((rows, index) => (
-              <table key={index} className="w-full border-collapse self-start text-base">
+              <table key={index} className="ink w-full border-collapse self-start text-base">
                 {/* As one list, only the first heading shows. The second is still
                     there for screen readers, which meet two tables. */}
                 <thead>
@@ -598,7 +598,7 @@ export function Metronome({ bpm: displayBpm, onBpmChange }: MetronomeProps) {
               </table>
             ))}
           </div>
-          <p className="mt-3 text-print-soft">
+          <p className="ink mt-3 text-print-soft">
             Times are for the current tempo, {displayBpm} BPM.
             {(displayBpm > MAX_METRONOME_BPM || displayBpm < MIN_METRONOME_BPM) &&
               ` The metronome itself plays ${MIN_METRONOME_BPM} to ${MAX_METRONOME_BPM} BPM.`}

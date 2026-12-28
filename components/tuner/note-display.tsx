@@ -58,7 +58,7 @@ export function NoteDisplay({
           {octave ? <SegmentDisplay value={octave} className="h-10" /> : flat}
         </div>
       </div>
-      <div className="min-w-0 flex-1 text-right text-lg leading-tight font-semibold tabular-nums">
+      <div className="min-w-0 flex-1 text-right text-lg leading-tight font-medium tracking-[0.01em] tabular-nums">
         {letter !== "-" && (
           <span className="sr-only">
             {letter}

@@ -41,7 +41,9 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 - A bug fix comes with a regression test that fails without the fix.
 - `tests/security/dependency-floors.test.ts` asserts the locked version of every package whose advisory was fixed only through the lockfile or an override. When you fix a new one that way, add its floor there.
-- The panel has one light, above and slightly left, and is seen from slightly in front. Pictures and CSS shading have to agree on that: no drawn outlines, hard diagonal glare or shadows of its own on a part.
+- The panel has one large light, straight above, and is seen from slightly in front: brighter at the top, shadows straight down. Pictures and CSS shading have to agree on that: no drawn outlines, hard diagonal glare or shadows of its own on a part.
+- Lettering and symbols printed on a part take the `ink` class, which masks them with `ink.png` so the surface shows through. It goes on the words, never on a link or control, because a mask cuts off focus rings and underlines. Print with little contrast to spare stays solid; `tests/integration/panel-pictures.test.ts` measures it.
+- The lettering is Jost, a free Futura, for its period look and because its figures are all one width, so a live reading does not jitter. A replacement needs both.
 - Style with Tailwind classes and the tokens in `globals.css`, merged with `cn()` from `lib/utils.ts`. Colour is wiring: red is live or the downbeat, green is in tune, and text or shape always says the same thing. A new colour token also needs a value in the `forced-colors` block; `tests/unit/theme.test.ts` checks that and the contrast.
 - Keep the README short: what the app is, screenshots, features, browser support and how to run it. It has no changelog and no test counts; commit messages and PRs hold that history, and deeper detail goes in this file or DEPLOY.md.
 - Docs (README, DEPLOY.md, this file) use no em or en dashes.
@@ -51,7 +53,7 @@ A chromatic tuner, metronome, tap tempo and delay/reverb calculator that runs en
 
 - `wrangler.jsonc` must stay. Without it, `wrangler deploy` detects Astro and installs the `@astrojs/cloudflare` SSR adapter, which this static site must not use.
 - Use `pnpm run deploy`, never `pnpm deploy`, which is a built-in pnpm command.
-- The build downloads Barlow Semi Condensed from Google Fonts and self-hosts it under `/_astro/fonts/`, so a build needs network access to `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
+- The build downloads Jost from Google Fonts and self-hosts it under `/_astro/fonts/`, so a build needs network access to `fonts.google.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
 - The production URL is written in two places: `site` in `astro.config.mjs` (OpenGraph tags, the canonical link and the sitemap) and the `Sitemap:` line in `public/robots.txt`. Change both together.
 - `BROWSER_TARGETS` in `astro.config.mjs` sets the oldest supported browsers for the JavaScript and the CSS, and `tests/integration/browser-support.test.ts` checks the built stylesheet. Tailwind's own optimizer stays off because its targets are fixed and newer.
 - The build flattens Tailwind's cascade layers with `@csstools/postcss-cascade-layers`, because browsers from before spring 2022 skip layered rules whole. For the same reason, don't use Tailwind's `translate-*`, `rotate-*`, `scale-*` or `aspect-*` classes: use `transform` and an explicit width and height. Don't use its `max-*` variants either, which build to a media query those browsers ignore: use the `narrow`, `short`, `split`, `roomy` and `tablet` variants in `globals.css`.

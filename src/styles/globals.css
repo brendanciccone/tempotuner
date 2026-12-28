@@ -3,7 +3,7 @@
 /* The Studio Rack theme: a virtual-analog plugin window. A putty faceplate sits
    between two walnut cheeks under a charcoal header band. Readouts are red LED
    segments behind a dark lens, pitch is a needle on a backlit dial, and controls
-   are moulded caps lit from the top left.
+   are moulded caps lit from straight above.
 
    The solid parts are pictures, modelled and path-traced by art/render.py under
    one softbox. The CSS here only places them, so to change a shape or a
@@ -24,7 +24,7 @@
   --plate-light: #f1ecdf;
   --plate-shade: #a89f8c;
   --print: #2a2520;
-  --print-soft: #574e42;
+  --print-soft: #4d4438;
 
   /* Header band, keys on it, menus */
   --band: #2b2826;
@@ -35,10 +35,11 @@
   --lens: #190b08;
   --led: #ff5c3d;
   --led-core: #ff6f50;
+  --led-hot: #ffa27c;
   --led-off: #44190f;
 
   /* Meter dial */
-  --dial: #f4e6be;
+  --dial: #f5e4bb;
   --dial-print: #30271b;
 
   /* Wiring colours */
@@ -47,7 +48,6 @@
   --mustard: #e2b03a;
   --blue: #2d5f80;
   --green: #2b7340;
-  --lamp-green: #63d47a;
   --lamp-off: #57493f;
 
   --focus: var(--mustard);
@@ -55,9 +55,12 @@
   /* Surface textures: noise drawn by the browser, so there is nothing to
      download. Paint is a fine relief lit from the top left, for the plate and
      the desk, and rubber a coarser one for the pad. Speckle is for the dial's paper, streaks for the band's metal. */
-  --paint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='.42' diffuseConstant='.65' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='240' elevation='50'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
-  --rubber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.1' diffuseConstant='.58' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='240' elevation='50'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  --paint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='.42' diffuseConstant='.65' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='270' elevation='50'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  --rubber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.1' diffuseConstant='.58' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='270' elevation='50'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   --speckle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 .5 0 0 -.4'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* The frosted film in front of the LEDs: dark flecks, so it only shows where
+     there is light behind it. */
+  --diffuser: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .02 0 0 0 0 .01 0 0 0 .3 -.11'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --streaks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 1.1' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.5 0 0 0 .25 .5 0 0 0 .25 .5 0 0 0 .25 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='900' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -83,7 +86,7 @@
 @custom-variant tablet (@media (min-width: 48rem) and (max-width: 63.99rem) and (orientation: portrait));
 
 @theme {
-  --font-sans: var(--font-barlow), "Arial Narrow", Arial, sans-serif;
+  --font-sans: var(--font-jost), Futura, "Century Gothic", Arial, sans-serif;
 
   --color-desk: var(--desk);
   --color-desk-print: var(--desk-print);
@@ -116,7 +119,7 @@
     min-height: 100vh;
     min-height: 100svh;
     background:
-      radial-gradient(110% 56rem at 42% 6rem, rgba(255, 236, 208, 0.13), transparent 72%),
+      radial-gradient(110% 56rem at 50% 6rem, rgba(255, 236, 208, 0.13), transparent 72%),
       var(--paint),
       var(--desk);
     background-blend-mode: normal, soft-light, normal;
@@ -124,6 +127,8 @@
     font-family: var(--font-sans);
     font-weight: 500;
     line-height: 1.4;
+    /* Jost's own spaces are wide beside its letters. */
+    word-spacing: -0.05em;
   }
 
   :focus-visible {
@@ -137,9 +142,9 @@
   }
 }
 
-/* One light, above and slightly left. The pictures were lit by it, and whatever
-   is drawn here has to agree: brighter on top edges, darker underneath, shadows
-   down and to the right. */
+/* One light, straight above. The pictures were lit by it, and whatever
+   is drawn here has to agree: brighter at the top, darker underneath, shadows
+   straight down. */
 @layer components {
   /* --- The case ----------------------------------------------------------- */
 
@@ -151,64 +156,57 @@
     border-radius: 7px;
     background:
       linear-gradient(180deg, rgba(255, 232, 200, 0.5), rgba(255, 226, 190, 0.12) 2px, transparent 7px, transparent calc(100% - 12px), rgba(0, 0, 0, 0.6)),
-      linear-gradient(90deg, rgba(20, 8, 0, 0.5), rgba(255, 224, 186, 0.2) calc(var(--cheek) * 0.3), transparent calc(var(--cheek) * 0.6), rgba(20, 8, 0, 0.5) var(--cheek), transparent var(--cheek), transparent calc(100% - var(--cheek)), rgba(20, 8, 0, 0.4) calc(100% - var(--cheek)), rgba(255, 224, 186, 0.16) calc(100% - var(--cheek) * 0.7), transparent calc(100% - var(--cheek) * 0.4), rgba(20, 8, 0, 0.6)),
+      linear-gradient(90deg, rgba(20, 8, 0, 0.5), rgba(255, 224, 186, 0.18) calc(var(--cheek) * 0.42), rgba(255, 224, 186, 0.1) calc(var(--cheek) * 0.6), rgba(20, 8, 0, 0.5) var(--cheek), transparent var(--cheek), transparent calc(100% - var(--cheek)), rgba(20, 8, 0, 0.5) calc(100% - var(--cheek)), rgba(255, 224, 186, 0.1) calc(100% - var(--cheek) * 0.6), rgba(255, 224, 186, 0.18) calc(100% - var(--cheek) * 0.42), rgba(20, 8, 0, 0.5)),
       url("../assets/panel/wood.webp") 0 0 / calc(var(--cheek) * 2) 100% no-repeat,
       url("../assets/panel/wood.webp") 100% 0 / calc(var(--cheek) * 2) 100% no-repeat,
       #5d3a24;
     box-shadow:
       0 1px 1px rgba(0, 0, 0, 0.7),
-      2px 5px 6px rgba(0, 0, 0, 0.55),
-      5px 16px 24px -2px rgba(0, 0, 0, 0.55),
-      14px 46px 70px -12px rgba(0, 0, 0, 0.7);
+      0 5px 6px rgba(0, 0, 0, 0.55),
+      0 16px 24px -2px rgba(0, 0, 0, 0.55),
+      0 46px 70px -12px rgba(0, 0, 0, 0.7);
   }
 
   /* Black anodised aluminium, brushed along its length, so a light above it
-     spreads into tall soft bands. */
+     spreads into one tall soft band. */
   .band {
     background:
-      linear-gradient(97deg, transparent 6%, rgba(255, 246, 232, 0.1) 22%, rgba(255, 246, 232, 0.15) 29%, transparent 47%, transparent 66%, rgba(255, 246, 232, 0.07) 82%, transparent 96%),
+      linear-gradient(90deg, transparent 14%, rgba(255, 246, 232, 0.09) 38%, rgba(255, 246, 232, 0.14) 50%, rgba(255, 246, 232, 0.09) 62%, transparent 86%),
       linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.28)),
       var(--streaks),
-      linear-gradient(180deg, #3b3733, var(--band) 60%);
+      linear-gradient(180deg, #332d27, #211d19 70%);
     background-blend-mode: normal, normal, soft-light, normal;
     color: var(--band-print);
     box-shadow:
       inset 0 1px 0 rgba(255, 250, 240, 0.4),
       inset 0 2px 1px rgba(255, 250, 240, 0.08),
-      inset 7px 0 7px -4px rgba(0, 0, 0, 0.75),
-      inset -1px 0 1px rgba(0, 0, 0, 0.6);
-  }
-
-  .wordmark {
-    filter: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.75)) drop-shadow(1px 3px 2px rgba(0, 0, 0, 0.6));
-  }
-
-  .wordmark-edge {
-    fill: #a39985;
+      inset 5px 0 6px -4px rgba(0, 0, 0, 0.7),
+      inset -5px 0 6px -4px rgba(0, 0, 0, 0.7);
   }
 
   .stripes {
     height: 11px;
     background:
-      linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 6px),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 5px, transparent calc(100% - 5px), rgba(0, 0, 0, 0.45)),
       url("../assets/panel/stripes.webp") 0 0 / 8px 100%,
       linear-gradient(180deg, var(--red) 0 4px, var(--orange) 4px 7px, var(--mustard) 7px);
   }
 
-  /* Powder-coated steel. The cheek on the left and the band shade its edges. */
+  /* Powder-coated steel. The cheeks and the band shade its edges. */
   .plate {
     --focus: var(--blue);
     background:
-      radial-gradient(80% 30rem at 24% 0%, rgba(255, 253, 247, 0.5), transparent),
+      radial-gradient(80% 30rem at 50% 0%, rgba(255, 253, 247, 0.5), transparent),
       linear-gradient(180deg, rgba(20, 12, 4, 0.34), rgba(20, 12, 4, 0.08) 3px, transparent 9px),
       var(--paint),
       linear-gradient(180deg, #ded7c8, var(--plate) 40%, #cdc5b4);
     background-blend-mode: normal, normal, soft-light, normal;
     color: var(--print);
     box-shadow:
-      inset 8px 0 8px -5px rgba(20, 12, 4, 0.5),
-      inset 1px 0 0 rgba(20, 12, 4, 0.55),
-      inset -1px 0 0 rgba(20, 12, 4, 0.4),
+      inset 6px 0 7px -5px rgba(20, 12, 4, 0.45),
+      inset -6px 0 7px -5px rgba(20, 12, 4, 0.45),
+      inset 1px 0 0 rgba(20, 12, 4, 0.5),
+      inset -1px 0 0 rgba(20, 12, 4, 0.5),
       inset 0 -1px 0 rgba(20, 12, 4, 0.45),
       inset 0 -2px 0 rgba(255, 255, 255, 0.28);
   }
@@ -238,11 +236,77 @@
     height: 22px;
     margin: -1px;
     border-radius: 50%;
-    background: url("../assets/panel/screw-left.webp") center / 100%, radial-gradient(circle, #c4bdb0 38%, #2c261f 42% 60%, transparent 64%);
+    background: url("../assets/panel/screw-left.webp") center / 100%, radial-gradient(circle, #c4bdb0 38%, #2c261f 42% 52%, transparent 55%);
   }
 
   .screw-right {
-    background-image: url("../assets/panel/screw-right.webp"), radial-gradient(circle, #c4bdb0 38%, #2c261f 42% 60%, transparent 64%);
+    background-image: url("../assets/panel/screw-right.webp"), radial-gradient(circle, #c4bdb0 38%, #2c261f 42% 52%, transparent 55%);
+  }
+
+  /* --- Lettering ---------------------------------------------------------- */
+
+  /* Print, and anything drawn like it: thin where the grain of the surface comes
+     through, with the light lying on it. The mask leaves the colour alone, so it
+     is still plain text to everything that reads it. It cuts off what hangs
+     outside the box, such as an underline or a focus ring, so it goes on the
+     words, never on a link or the control around them. */
+  .ink {
+    --ink-sheen: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 15%, #000 80%);
+    -webkit-mask-image: url("../assets/panel/ink.png"), var(--ink-sheen);
+    -webkit-mask-size: 56px, 100% 100%;
+    -webkit-mask-composite: source-in;
+    mask-image: url("../assets/panel/ink.png"), var(--ink-sheen);
+    mask-size: 56px, 100% 100%;
+    mask-composite: intersect;
+  }
+
+  /* Light paint is brightest where the light falls. */
+  .band .ink,
+  .inlay .ink,
+  .key-dark .ink,
+  .bezel .ink,
+  .pad .ink {
+    --ink-sheen: linear-gradient(180deg, #000 25%, rgba(0, 0, 0, 0.84) 85%);
+  }
+
+  /* Dark print again, though the meter's bezel is around it. */
+  .dial .ink {
+    --ink-sheen: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 15%, #000 80%);
+  }
+
+  /* On a cap the letters are cut in and filled, so their lower edge is lit. */
+  .key .ink,
+  .step .ink {
+    text-shadow: 0 0.6px 0 rgba(255, 253, 246, 0.75);
+  }
+
+  .key-dark .ink,
+  .step[data-accent="primary"] .ink {
+    text-shadow: 0 -0.6px 0 rgba(0, 0, 0, 0.7), 0 0.6px 0 rgba(255, 250, 240, 0.16);
+  }
+
+  /* Red and orange leave no contrast to spare, so there it is filled solid. */
+  .step[data-accent="primary"] .ink,
+  .step[data-accent="secondary"] .ink {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  /* On brushed metal the grain runs with the brushing. */
+  .band .wordmark {
+    -webkit-mask-image: url("../assets/panel/ink-brushed.png"), var(--ink-sheen);
+    -webkit-mask-size: 320px 48px, 100% 100%;
+    mask-image: url("../assets/panel/ink-brushed.png"), var(--ink-sheen);
+    mask-size: 320px 48px, 100% 100%;
+  }
+
+  /* As thick as paint is: a dark upper edge and a lit lower one. */
+  .wordmark svg {
+    filter: drop-shadow(0 -0.5px 0 rgba(0, 0, 0, 0.7)) drop-shadow(0 0.75px 0 rgba(255, 250, 240, 0.2));
+  }
+
+  .pad .ink {
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
   }
 
   /* --- Windows ------------------------------------------------------------ */
@@ -260,10 +324,10 @@
 
   .lens {
     background:
-      radial-gradient(60% 110% at 24% 50%, rgba(255, 84, 48, 0.13), transparent),
+      radial-gradient(60% 110% at var(--glow-x, 24%) 50%, rgba(255, 84, 48, 0.13), transparent),
       linear-gradient(180deg, #120705, var(--lens) 45%, #220f0a);
     color: var(--led);
-    text-shadow: 0 0 1px rgba(255, 92, 61, 0.6), 0 0 9px rgba(255, 82, 48, 0.5);
+    text-shadow: 0 0 1px rgba(255, 92, 61, 0.8), 0 0 4px rgba(255, 82, 48, 0.45), 0 0 12px rgba(255, 72, 40, 0.5);
   }
 
   /* The softbox, reflected in the glass over whatever is lit behind it: broad,
@@ -282,15 +346,16 @@
   .lens::after {
     border-radius: 5px;
     background:
-      radial-gradient(58% 74% at 20% -14%, rgba(255, 250, 240, 0.2), rgba(255, 250, 240, 0.05) 62%, transparent),
+      var(--diffuser),
+      radial-gradient(66% 74% at 50% -16%, rgba(255, 250, 240, 0.2), rgba(255, 250, 240, 0.05) 62%, transparent),
       linear-gradient(180deg, transparent 82%, rgba(255, 240, 225, 0.05));
   }
 
-  /* A lit segment is hottest along its middle. */
+  /* A lit segment is hottest in its middle, where the diode is. */
   .segments-lit {
-    fill: var(--led-core);
+    fill: url("#segment-light") var(--led-core);
     stroke: var(--led);
-    stroke-width: 2.5;
+    stroke-width: 1.8;
     stroke-linejoin: round;
     filter: drop-shadow(0 0 1.5px rgba(255, 92, 61, 0.9)) drop-shadow(0 0 7px rgba(255, 72, 40, 0.5)) drop-shadow(0 0 22px rgba(255, 60, 30, 0.35));
   }
@@ -319,7 +384,7 @@
     background:
       radial-gradient(78% 96% at 50% 106%, #fffbf0, rgba(255, 246, 214, 0.7) 45%, transparent),
       var(--speckle),
-      linear-gradient(180deg, #f0dfb4, var(--dial) 55%);
+      linear-gradient(180deg, #efdaaf, var(--dial) 55%);
     background-blend-mode: normal, soft-light, normal;
   }
 
@@ -346,7 +411,7 @@
     border: 1px solid transparent;
     border-radius: 4px;
     border-image: url("../assets/panel/recess-dark.webp") 54 fill / 18px / 4px;
-    background: radial-gradient(62% 60% at 22% -10%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 60%, transparent);
+    background: radial-gradient(70% 60% at 50% -12%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 60%, transparent);
     box-shadow: inset 0 0 26px rgba(92, 58, 10, 0.3);
   }
 
@@ -354,7 +419,7 @@
 
   /* An LED in a black clip, 12px across the dome. The pictures are 20px. */
   .lamp {
-    --lamp: var(--led);
+    --lamp: 255, 74, 38;
     position: relative;
     display: inline-block;
     flex-shrink: 0;
@@ -377,16 +442,24 @@
     background: url("../assets/panel/lamp-red-off.webp") center / 100%;
   }
 
-  /* The light. It comes on at once, so a beat is never late, and dies away. */
+  /* The light, and its glow on the clip and the panel around it, which fades
+     out in one gradient so there is no ring where the picture ends. It comes on
+     at once, so a beat is never late, and dies away. */
   .lamp::after {
-    background: radial-gradient(circle, transparent 42%, var(--lamp) 50%, transparent 72%), url("../assets/panel/lamp-red-on.webp") center / 100%;
-    box-shadow: 0 0 7px -1px var(--lamp), 0 0 20px 1px var(--lamp);
+    top: -14px;
+    right: -14px;
+    bottom: -14px;
+    left: -14px;
+    background:
+      radial-gradient(circle closest-side, transparent 28%, rgba(var(--lamp), 0.2) 32% 39%, rgba(var(--lamp), 0.5) 42%, rgba(var(--lamp), 0.36) 50%, rgba(var(--lamp), 0.16) 66%, rgba(var(--lamp), 0.05) 82%, transparent),
+      url("../assets/panel/lamp-red-on.webp") center / 20px no-repeat;
+    pointer-events: none;
     opacity: 0;
     transition: opacity 0.2s ease-out;
   }
 
   .lamp[data-tone="green"] {
-    --lamp: var(--lamp-green);
+    --lamp: 70, 224, 104;
   }
 
   .lamp[data-tone="green"]::before {
@@ -394,7 +467,9 @@
   }
 
   .lamp[data-tone="green"]::after {
-    background-image: radial-gradient(circle, transparent 42%, var(--lamp) 50%, transparent 72%), url("../assets/panel/lamp-green-on.webp");
+    background-image:
+      radial-gradient(circle closest-side, transparent 28%, rgba(var(--lamp), 0.2) 32% 39%, rgba(var(--lamp), 0.5) 42%, rgba(var(--lamp), 0.36) 50%, rgba(var(--lamp), 0.16) 66%, rgba(var(--lamp), 0.05) 82%, transparent),
+      url("../assets/panel/lamp-green-on.webp");
   }
 
   .lamp[data-lit="true"]::after {
@@ -426,9 +501,9 @@
   /* --- Moulded controls --------------------------------------------------- */
 
   /* A cap standing in a cut-out. The pictures have 16px of shadow around them
-     and 8px corners, so a key can be as narrow as 16px. The raised and the pressed picture lie one over
-     the other, which also has both loaded before the first press. What is
-     printed on the cap rides on it, 1px lower when it is down. */
+     and 8px corners, so a key can be as narrow as 16px. The raised and the
+     pressed picture lie one over the other, which also has both loaded before
+     the first press. What is printed on the cap rides on it, and sinks with it. */
   .key,
   .step {
     position: relative;
@@ -457,10 +532,18 @@
     transition: opacity 0.05s linear;
   }
 
+  /* Down, the cap is below the panel, whose lower edge catches the light. */
   .key::after,
   .step::after {
+    border-radius: 6px;
     border-image-source: url("../assets/panel/key-cream-down.webp");
+    box-shadow: 0 1px 0 rgba(255, 250, 240, 0.4);
     opacity: 0;
+  }
+
+  /* The band is darker than the plate, and its edge catches less. */
+  .band .key::after {
+    box-shadow: 0 1px 0 rgba(255, 250, 240, 0.16);
   }
 
   .key-dark {
@@ -479,7 +562,8 @@
   .key:active,
   .key-down,
   .step[data-lit="true"] {
-    padding-bottom: 1px;
+    padding-top: 2px;
+    padding-bottom: 0;
   }
 
   .key:active::before,
@@ -554,7 +638,7 @@
     border-radius: 12px;
     box-shadow: 0 0 26px rgba(230, 120, 45, 0.6);
     opacity: 0;
-    transition: opacity 0.28s ease-out;
+    transition: opacity 0.18s ease-out;
   }
 
   /* The grain of the top, with the softbox on it, and the hot spot of the bulb
@@ -568,7 +652,7 @@
     left: 0;
     z-index: -1;
     border-radius: 9px;
-    background: radial-gradient(90% 100% at 30% -10%, rgba(255, 246, 232, 0.34), transparent 75%), linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.4)), var(--rubber);
+    background: radial-gradient(90% 100% at 50% -10%, rgba(255, 246, 232, 0.34), transparent 75%), linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.4)), var(--rubber);
     mix-blend-mode: soft-light;
   }
 
@@ -594,6 +678,7 @@
      next, by --frame sixths. Only the painted line really turns, because the
      light on the metal belongs to the room. */
   .knob {
+    z-index: 0;
     border-radius: 50%;
     background: radial-gradient(circle, #45403a 0 60%, #1b1816 62% 68%, transparent 70%);
   }
@@ -605,6 +690,7 @@
     right: -26.786%;
     bottom: -26.786%;
     left: -26.786%;
+    z-index: -1;
     background: url("../assets/panel/knob.webp") 0 calc(var(--frame, 0) * 20%) / 100% 600%;
     pointer-events: none;
   }
@@ -616,28 +702,23 @@
     border-radius: 50%;
   }
 
+  /* One painted line over the skirt and the cap, dark where it drops down the
+     step between them. */
   .knob-pointer {
     position: absolute;
-    top: 16.5%;
+    top: 8%;
     left: 50%;
-    width: 5px;
-    height: 22%;
-    margin-left: -2.5px;
+    width: 4px;
+    height: 30.5%;
+    margin-left: -2px;
     border-radius: 1.5px;
-    background: var(--plate-light);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 2px rgba(0, 0, 0, 0.5);
+    background: linear-gradient(180deg, #d9d0c0 0 17%, #2a2521 21% 26%, var(--plate-light) 30%);
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.5);
   }
 
-  /* The same line where it crosses the skirt, nearer the scale. */
-  .knob-pointer::before {
-    content: "";
-    position: absolute;
-    top: -58%;
-    right: 0.5px;
-    left: 0.5px;
-    height: 38%;
-    border-radius: 1px;
-    background: var(--plate);
+  /* Clear of the ticks around it. */
+  .knob:focus-visible {
+    outline-offset: 0;
   }
 
   .switch-slot {
@@ -663,7 +744,7 @@
   }
 
   .switch-cap[data-state="checked"] {
-    transform: translateX(1.75rem);
+    transform: translateX(1.5rem);
   }
 
   .text-link {
@@ -703,6 +784,15 @@
   }
 }
 
+/* Asked for more contrast, the print is solid. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .ink {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+    text-shadow: none !important;
+  }
+}
+
 /* Windows High Contrast erases backgrounds and shadows, and most of the panel
    is background. The palette is restated in system colours, the moulding is
    dropped, and borders take over the job of showing where controls are. */
@@ -721,6 +811,7 @@
     --lens: Canvas;
     --led: CanvasText;
     --led-core: CanvasText;
+    --led-hot: CanvasText;
     --led-off: Canvas;
     --dial: Canvas;
     --dial-print: CanvasText;
@@ -729,7 +820,6 @@
     --mustard: CanvasText;
     --blue: CanvasText;
     --green: Highlight;
-    --lamp-green: Highlight;
     --lamp-off: Canvas;
     --focus: Highlight;
   }
@@ -769,7 +859,7 @@
   .key,
   .pad,
   .step,
-  .knob-cap,
+  .knob,
   .switch-slot {
     border: 2px solid CanvasText;
   }
@@ -778,15 +868,11 @@
     text-shadow: none;
   }
 
-  .wordmark,
   .segments-lit,
   .sign-lit,
-  .lamp-arrow {
+  .lamp-arrow,
+  .wordmark svg {
     filter: none;
-  }
-
-  .wordmark-edge {
-    fill: none;
   }
 
   .stripes {
@@ -830,6 +916,14 @@
   .knob-pointer {
     background: CanvasText;
     box-shadow: none;
+  }
+
+  .step[data-accent="primary"] {
+    border-bottom-width: 7px;
+  }
+
+  .step[data-accent="secondary"] {
+    border-bottom-width: 4px;
   }
 
   .switch-cap {

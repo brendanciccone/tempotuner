@@ -4,7 +4,7 @@ CSS pixel, and path-traced under the same softbox, so highlights and shadows agr
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy --with pillow art/render.py [part ...]
 
-Writes WebP files to src/assets/panel/. Not part of the build: run it after changing
+Writes its pictures to src/assets/panel/. Not part of the build: run it after changing
 a part, and commit what it writes. No outside models, textures or photographs.
 """
 
@@ -104,11 +104,11 @@ def area_light(position, target, size, power, colour=(1, 1, 1)):
 
 
 def light_room(scene, extent, fill=0.2):
-    """One softbox above and slightly left, a strip behind it for the top edges,
-    and a dim room. Placed in proportion to the part, so every size matches. The
+    """One large softbox above, centred so nothing looks skewed, a strip behind it
+    for the top edges, and a dim room. Placed in proportion to the part, so every size matches. The
     powers are set so that a flat matt part comes out the colour it was given."""
     e = max(extent, 60) * UNIT
-    area_light((-1.5 * e, 2.7 * e, 3.6 * e), (0, 0, 0), (1.5 * e, 1.0 * e), EXPOSURE * 150 * e * e, (1, 0.985, 0.955))
+    area_light((0, 2.6 * e, 4.2 * e), (0, 0, 0), (3 * e, 1.4 * e), EXPOSURE * 150 * e * e, (1, 0.985, 0.955))
     area_light((0, 5 * e, 1.3 * e), (0, 0, 0), (6 * e, 0.7 * e), EXPOSURE * 70 * e * e)
     world = bpy.data.worlds.new("room")
     scene.world = world
@@ -240,48 +240,76 @@ def trim(image, outline):
     return Image.fromarray(pixels.round().astype(np.uint8))
 
 
-def save(image, name, quality=88, lossless=False):
+def bleed(image):
+    """Gives clear pixels the colour of the part beside them instead of black,
+    which would smear into its edge when the browser scales the picture."""
+    pixels = np.asarray(image).astype(float)
+    colour, known = pixels[..., :3].copy(), pixels[..., 3] > 200
+    if not known.any():
+        return image
+    for _ in range(8):
+        padded, weight = np.pad(colour * known[..., None], ((1, 1), (1, 1), (0, 0))), np.pad(known.astype(float), 1)
+        shifts = [(0, 1), (0, -1), (1, 0), (-1, 0)]
+        total = sum(np.roll(padded, s, (0, 1)) for s in shifts)[1:-1, 1:-1]
+        count = sum(np.roll(weight, s, (0, 1)) for s in shifts)[1:-1, 1:-1]
+        grow = (pixels[..., 3] == 0) & ~known & (count > 0)
+        colour[grow] = total[grow] / count[grow][:, None]
+        known |= grow
+    return Image.fromarray(np.dstack([colour, pixels[..., 3]]).round().astype(np.uint8))
+
+
+def save(image, name, quality=95, alpha_quality=100):
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.webp"
-    image.save(path, quality=quality, alpha_quality=90, method=6, lossless=lossless)
+    if image.mode == "RGBA":
+        image = bleed(image)
+    image.save(path, quality=quality, alpha_quality=alpha_quality, method=6, exact=True)
     print(f"{name}: {image.width}x{image.height}, {path.stat().st_size / 1024:.1f} KB", flush=True)
 
 
 # --- Parts ---------------------------------------------------------------------
 
-CREAM, CHARCOAL = "#e9e1cf", "#231f1c"
+CREAM, CHARCOAL = "#e9e1cf", "#2d2219"
+CREAM_IN_SHADE = "#d9cfba"  # Down in its hole.
 TILT = 13
 
 
 def key(name, tint, pressed=False, rough=0.38, sheen=0.5):
-    """A cap with a trough across it, standing in a cut-out. Nothing varies along
-    the middle, so CSS can stretch it to any width."""
+    """A cap with a slight crown, standing in a cut-out. Pressed, it sits below the
+    panel, whose edge shades it. Nothing varies along the middle, so CSS can
+    stretch it to any width."""
     width, height, margin, radius = 60, 44, 16, 6
     scene = reset()
     light_room(scene, 100)
     camera(scene, width + 2 * margin, height + 2 * margin, TILT)
-    stand = 2.6 if pressed else 8
+    stand = -3.4 if pressed else 7
     linear = srgb(tint)
+    slot = lambda x, y, grow=0.0: rounded_box(x, y, width + 2 * grow, height + 2 * grow, radius + grow)
 
+    # Light from above falls brightest on the half of the crown that faces it.
     def cap(x, y):
-        depth = -rounded_box(x, y, width - 1.4, height - 1.4, radius - 0.6)
-        z = cap_profile(np.maximum(depth, 0), stand + 3, 0.7, 2.4) - 3
-        trough = 2.1 * np.clip(1 - (y / (height / 2 - 2)) ** 2, 0, 1) * smoothstep(1.2, 4.5, depth)
-        return {"z": z - trough, "inside": depth > 0, "tint": linear, "rough": rough}
+        depth = -slot(x, y, -0.45)
+        z = cap_profile(np.maximum(depth, 0), stand + 8, 0.25, 1.9) - 8
+        return {"z": z - 0.95 * (y / (height / 2)) ** 2, "inside": depth > 0, "tint": linear, "rough": rough}
 
-    # The dark gap the cap moves in, cut through the panel.
+    # What shows in the gap around the cap: when it is down, the wall of the hole.
     def gap(x, y):
-        return {"z": 0.06, "inside": rounded_box(x, y, width, height, radius) < 0, "tint": srgb("#0d0a08"), "rough": 0.9}
+        wall = -9.6 * np.clip(-slot(x, y) / 0.3, 0, 1) if pressed else 0.06
+        return {"z": wall, "inside": slot(x, y) < 0, "tint": srgb("#7a6a55" if pressed else "#2a221a"), "rough": 0.9}
 
     height_map(width, height, cap, material=uber_material(sheen))
-    height_map(width, height, gap)
-    panel_shadow(width, height)
-    save(feather(shoot(scene), margin), name)
+    height_map(width, height, gap, density=8)
+    if pressed:
+        blocker(slot, 120)
+        save(trim(shoot(scene), slot), name)
+    else:
+        panel_shadow(width, height)
+        save(feather(shoot(scene), margin), name)
 
 
 def blocker(hole, extent):
     """The panel around a recess: it shades the floor but is not in the picture."""
-    holder = height_map(extent, extent, lambda x, y: {"z": 0, "inside": hole(x, y) > 0}, density=2)
+    holder = height_map(extent, extent, lambda x, y: {"z": -0.05, "inside": hole(x, y) > 0}, density=5)
     holder.visible_camera = False
     return holder
 
@@ -298,16 +326,16 @@ def recess(name, rim, wall, depth, size=64, radius=6, margin=4):
         inner = -outline(x, y)
         z = -smoothstep(-1.1, 0.4, inner) * 0.9 - np.clip((inner - 0.4) / 0.9, 0, 1) * depth
         tint = np.where((inner < 0.2)[..., None], srgb(rim), srgb(wall))
-        return {"z": z, "inside": (inner > -1.1) & (inner < 1.6), "tint": tint, "rough": 0.4}
+        return {"z": z, "inside": (inner > -1.6) & (inner < 1.6), "tint": tint, "rough": 0.4}
 
     height_map(size + 6, size + 6, edge, density=8)
-    blocker(lambda x, y: outline(x, y, 1), size * 3)
+    blocker(lambda x, y: outline(x, y, 1), 110)
     floor = panel_shadow(size / 4, size / 4)
     floor.location.z = -depth * UNIT
     save(trim(shoot(scene), lambda x, y: outline(x, y, 0.9)), name)
 
 
-def block(name, tint, size=72, radius=8, height=7, fillet=2.6, rough=0.5, margin=18, gasket=0.0, glow=None, trough=0.0):
+def block(name, tint, size=72, radius=8, height=7, fillet=2.6, rough=0.5, margin=18, gasket=0.0, glow=None, sheen=0.5):
     """A flat-topped moulding: the meter's bezel, the menus and the tap pad."""
     scene = reset()
     light_room(scene, 100)
@@ -316,15 +344,15 @@ def block(name, tint, size=72, radius=8, height=7, fillet=2.6, rough=0.5, margin
 
     def body(x, y):
         depth = -rounded_box(x, y, inner, inner, radius - gasket * 0.6)
-        part = {"z": cap_profile(np.maximum(depth, 0), height, 0.7, fillet), "inside": depth > 0, "tint": srgb(tint), "rough": rough}
+        part = {"z": cap_profile(np.maximum(depth, 0), height, 0.25, fillet), "inside": depth > 0, "tint": srgb(tint), "rough": rough}
         if glow:
             part["glow"] = srgb(glow) * (0.35 + 0.65 * smoothstep(0, 9, depth))[..., None]
         return part
 
-    height_map(size, size, body)
+    height_map(size, size, body, material=uber_material(sheen))
     if gasket:
-        ring = lambda x, y: {"z": 0.4 * smoothstep(0, 1, -rounded_box(x, y, size, size, radius)), "inside": rounded_box(x, y, size, size, radius) < 0, "tint": srgb("#0f0d0b"), "rough": 0.55}
-        height_map(size, size, ring)
+        ring = lambda x, y: {"z": cap_profile(np.maximum(-rounded_box(x, y, size, size, radius), 0), 2.6, 0.25, 1.5), "inside": rounded_box(x, y, size, size, radius) < 0, "tint": srgb("#1a1613"), "rough": 0.6}
+        height_map(size, size, ring, material=uber_material(sheen=0.4))
     panel_shadow(size, size)
     save(feather(shoot(scene), margin), name)
 
@@ -343,7 +371,7 @@ def plaque(name, tint):
         return {"z": z, "inside": inner > -2, "tint": np.where((inner < -0.3)[..., None], srgb("#d9d2c2"), srgb(tint)), "rough": 0.4}
 
     height_map(width + 4, height + 4, enamel, density=8, material=uber_material(sheen=0.12))
-    blocker(lambda x, y: rounded_box(x, y, width + 2, height + 2, radius + 1), 140)
+    blocker(lambda x, y: rounded_box(x, y, width + 2, height + 2, radius + 1), 100)
     save(trim(shoot(scene), lambda x, y: rounded_box(x, y, width + 1.4, height + 1.4, radius + 0.7)), name)
 
 
@@ -388,15 +416,17 @@ def knob_frame(turn):
         z -= 1.1 * np.clip(1 - (r / insert) ** 2, 0, 1) * (r < insert)
         is_metal = r < insert - 0.4
         is_cut = is_metal & (r > insert - 2.2)
-        tint = np.where(is_metal[..., None], srgb("#6d6660"), srgb("#1b1816"))
+        tint = np.where(is_metal[..., None], srgb("#6d6761"), srgb("#1f1813"))
         tint = np.where(is_cut[..., None], srgb("#cfc8bd"), tint)
         z = z - np.where(is_cut, (r - insert + 2.2) * 0.75, 0)
-        return {"z": z, "inside": depth > 0, "tint": tint, "rough": np.where(is_cut, 0.22, np.where(is_metal, 0.36, 0.34)), "metal": is_metal.astype(float)}
+        return {"z": z, "inside": depth > 0, "tint": tint, "rough": np.where(is_cut, 0.3, np.where(is_metal, 0.32, 0.36)), "metal": is_metal.astype(float)}
 
     material = uber_material()
     nodes, links = material.node_tree.nodes, material.node_tree.links
     shader = nodes["Principled BSDF"]
+    # Turned on a lathe, so it catches the light towards the lamp and away from it.
     shader.inputs["Anisotropic"].default_value = 0.85
+    shader.inputs["Anisotropic Rotation"].default_value = 0.25
     spin = nodes.new("ShaderNodeTangent")
     spin.direction_type, spin.axis = "RADIAL", "Z"
     links.new(spin.outputs[0], shader.inputs["Tangent"])
@@ -413,7 +443,7 @@ def knob(name):
     for frame in range(KNOB_FRAMES):
         # Turning clockwise on screen is a falling angle in the maths above.
         strip.paste(knob_frame(frame * 360 / KNOB_FLUTES / KNOB_FRAMES).resize((size, size), Image.LANCZOS), (0, size * frame))
-    save(strip, name, quality=82)
+    save(strip, name, quality=82, alpha_quality=90)
 
 
 def switch_cap(name):
@@ -433,7 +463,7 @@ def switch_cap(name):
     save(feather(shoot(scene), margin), name)
 
 
-def lamp(name, tint, glow=None):
+def lamp(name, tint, glow=None, heat=(0.42, 0.42, 0.42)):
     """A 5 mm LED in its black clip. The dome is tinted plastic, lit or not."""
     size, margin = 16, 2
     scene = reset()
@@ -448,17 +478,17 @@ def lamp(name, tint, glow=None):
         part = {"z": np.where(is_dome, dome + 0.2, clip), "inside": r < 8, "tint": np.where(is_dome[..., None], srgb(tint), srgb("#171412")), "rough": np.where(is_dome, 0.16, 0.42)}
         if glow:
             core = np.clip(1 - (r / 6) ** 2, 0, 1)[..., None]
-            part["glow"] = np.where(is_dome[..., None], srgb(glow) * (0.75 + 0.5 * core) + 0.42 * core**2.2, 0)
+            part["glow"] = np.where(is_dome[..., None], srgb(glow) * (0.75 + 0.5 * core) + np.array(heat) * core**2.2, 0)
         return part
 
     height_map(size, size, body, density=14)
     panel_shadow(size, size)
-    save(feather(shoot(scene), margin * 0.6), name, quality=92)
+    save(feather(shoot(scene), margin * 0.6), name)
 
 
 def screw(name, turn):
     """A slotted, countersunk screw, turned on a lathe and nickel plated."""
-    size, margin = 18, 2
+    size, margin = 20, 1
     scene = reset()
     light_room(scene, 60, fill=0.35)
     camera(scene, size + 2 * margin, size + 2 * margin)
@@ -469,15 +499,18 @@ def screw(name, turn):
         head = -0.5 + 0.9 * np.sqrt(np.clip(1 - (r / 9) ** 2, 0, 1))
         slot = 1 - smoothstep(1.0, 1.5, across)
         z = np.where(r < 8.3, head - 2.8 * slot, -2.2)
-        z = np.where(r > 8.5, -2.2 + 2.2 * np.clip((r - 8.5) / 0.5, 0, 1), z)
-        dark = (slot > 0.55) | (r >= 8.3)
-        return {"z": z, "inside": r < 9, "tint": np.where(dark[..., None], srgb("#2c2824"), srgb("#d8d0c2")), "rough": np.where(dark, 0.6, 0.3), "metal": np.where(dark, 0.2, 1.0)}
+        # The panel is countersunk, so the hole's lower lip catches the light.
+        lip = r > 8.45
+        z = np.where(lip, -1.1 * np.clip((9.4 - r) / 0.8, 0, 1), z)
+        dark = ((slot > 0.8) | (r >= 8.3)) & ~lip
+        tint = np.where(dark[..., None], srgb("#2c2824"), srgb("#d8d0c2"))
+        return {"z": z, "inside": r < 9.5, "tint": tint, "rough": np.where(dark | lip, 0.6, 0.3), "metal": np.where(dark, 0.2, np.where(lip, 0.0, 1.0))}
 
     material = uber_material()
     material.node_tree.nodes["Principled BSDF"].inputs["Anisotropic"].default_value = 0.6
     height_map(size, size, body, density=12, material=material)
-    blocker(lambda x, y: np.hypot(x, y) - 9, 60)
-    save(shoot(scene), name, quality=92)
+    blocker(lambda x, y: np.hypot(x, y) - 9.5, 60)
+    save(shoot(scene), name)
 
 
 def wood(name):
@@ -497,18 +530,45 @@ def wood(name):
             pores = smoothstep(0.62, 0.85, noise((x + sway) * 2.6, y * 0.06, octaves=2, seed=seed + 3))
             figure = noise(x * 0.05, y * 0.035, octaves=2, seed=seed + 4)
             tone = np.clip(0.1 + 0.62 * smoothstep(0.28, 0.76, rings) + 0.5 * (fibres - 0.5) + 0.32 * (figure - 0.5), 0, 1)[..., None]
-            tint = srgb("#351b0c") * (1 - tone) + srgb("#8f5426") * tone
+            tint = srgb("#35180a") * (1 - tone) + srgb("#a35a22") * tone
             tint = tint * (1 - 0.62 * pores[..., None])
             edge = width / 2 - np.abs(x)
             z = cap_profile(np.maximum(edge, 0), 9, 0.4, 8.6) - 0.16 * pores - 0.12 * (1 - fibres)
             return {"z": z, "tint": tint, "rough": 0.5 + 0.2 * pores}
 
-        height_map(width, height, plank, density=4)
+        height_map(width, height, plank, density=4, material=uber_material(sheen=0.2))
         halves.append(shoot(scene))
     both = Image.new("RGB", (halves[0].width * 2, halves[0].height))
     for index, half in enumerate(halves):
         both.paste(half.convert("RGB"), (index * half.width, 0))
     save(both.resize((width * 2 * 2, height * 2), Image.LANCZOS), name, quality=80)
+
+
+def ink(name, brushed=False):
+    """How thickly print covers the surface under it, as a tile to mask text with: a
+    little uneven all over, and thin where the grain of the surface stands proud. Not
+    rendered, and a PNG, because a mask that fails to load hides what it is on. Few
+    enough levels to stay under 4 KB, where the build puts it in the stylesheet."""
+    size = 112  # Two pixels to a CSS pixel.
+    spectrum = np.fft.fft2(np.random.default_rng(7).standard_normal((size, size)))
+    ups, across = np.meshgrid(np.fft.fftfreq(size), np.fft.fftfreq(size), indexing="ij")
+    wave = np.hypot(ups, across * 14 if brushed else across)
+
+    def grain(low, high):
+        """Noise between two frequencies, which repeats without a seam."""
+        layer = np.fft.ifft2(spectrum * np.exp(-((wave / high) ** 2)) * (1 - np.exp(-((wave / low) ** 2)))).real
+        return layer / layer.std()
+
+    if brushed:  # Hairlines, a little uneven along their length.
+        cover = 0.95 - 0.014 * grain(0.05, 0.3)
+    else:
+        cover = 0.95 - 0.018 * grain(0.01, 0.05) - 0.03 * grain(0.12, 0.42) - 0.12 * smoothstep(1.1, 3.0, grain(0.14, 0.42))
+    levels = np.round(np.clip(cover, 0, 1) * 15).astype(np.uint8)
+    picture = Image.fromarray(levels, "P")
+    picture.putpalette([0, 0, 0] * 16)
+    path = OUT / f"{name}.png"
+    picture.save(path, transparency=bytes(level * 17 for level in range(16)), bits=4, optimize=True)
+    print(f"{name}: {size}x{size}, {path.stat().st_size / 1024:.1f} KB, mean {np.clip(cover, 0, 1).mean():.2f}")
 
 
 def grey_card(_):
@@ -524,32 +584,34 @@ def grey_card(_):
 
 PARTS = {
     "grey-card": grey_card,
-    "bezel": lambda n: block(n, "#1d1a18", height=8, fillet=3.2, rough=0.42),
-    "pad": lambda n: block(n, "#211d1a", radius=12, height=6, fillet=4.6, rough=0.55, gasket=3),
-    "pad-lit": lambda n: block(n, "#e07a30", radius=12, height=6, fillet=4.2, rough=0.62, gasket=3, glow="#c8641c"),
+    "bezel": lambda n: block(n, "#261d16", height=8, fillet=3.2, rough=0.42, sheen=0.28),
+    "pad": lambda n: block(n, "#2a2018", radius=12, height=6, fillet=4.6, rough=0.55, gasket=1.8, sheen=0.3),
+    "pad-lit": lambda n: block(n, "#e07a30", radius=12, height=6, fillet=4.2, rough=0.62, gasket=1.8, glow="#c8641c"),
     "recess": lambda n: recess(n, rim="#d9d2c2", wall="#1b1714", depth=7),
     "recess-dark": lambda n: recess(n, rim="#1d1a18", wall="#1b1714", depth=9, radius=4),
-    "plaque-red": lambda n: plaque(n, "#bb3022"),
-    "plaque-blue": lambda n: plaque(n, "#2d5f80"),
-    "plaque-green": lambda n: plaque(n, "#2b7340"),
+    "plaque-red": lambda n: plaque(n, "#8e2a1e"),
+    "plaque-blue": lambda n: plaque(n, "#2b4d63"),
+    "plaque-green": lambda n: plaque(n, "#2c5a3a"),
     "stripes": stripes,
     "knob": knob,
     "switch-cap": switch_cap,
     "lamp-red-off": lambda n: lamp(n, "#4a1710"),
-    "lamp-red-on": lambda n: lamp(n, "#ff4a2c", glow="#ff3a1c"),
+    "lamp-red-on": lambda n: lamp(n, "#ff4422", glow="#ff3212", heat=(0.5, 0.25, 0.12)),
     "lamp-green-off": lambda n: lamp(n, "#1d3a24"),
     "lamp-green-on": lambda n: lamp(n, "#4fd46c", glow="#2fc850"),
     "screw-left": lambda n: screw(n, 38),
     "screw-right": lambda n: screw(n, -62),
     "wood": wood,
+    "ink": ink,
+    "ink-brushed": lambda n: ink(n, brushed=True),
     "key-cream": lambda n: key(n, CREAM),
-    "key-cream-down": lambda n: key(n, CREAM, pressed=True),
-    "key-dark": lambda n: key(n, CHARCOAL, rough=0.44),
-    "key-dark-down": lambda n: key(n, CHARCOAL, pressed=True, rough=0.44),
-    "key-red": lambda n: key(n, "#b8291a", sheen=0.16),
-    "key-red-down": lambda n: key(n, "#b8291a", sheen=0.16, pressed=True),
-    "key-orange": lambda n: key(n, "#e07f2e", sheen=0.16),
-    "key-orange-down": lambda n: key(n, "#e07f2e", sheen=0.16, pressed=True),
+    "key-cream-down": lambda n: key(n, CREAM_IN_SHADE, pressed=True),
+    "key-dark": lambda n: key(n, CHARCOAL, rough=0.44, sheen=0.28),
+    "key-dark-down": lambda n: key(n, CHARCOAL, pressed=True, rough=0.44, sheen=0.28),
+    "key-red": lambda n: key(n, "#a62617", sheen=0.1),
+    "key-red-down": lambda n: key(n, "#a62617", sheen=0.1, pressed=True),
+    "key-orange": lambda n: key(n, "#e07f2e", sheen=0.1),
+    "key-orange-down": lambda n: key(n, "#e07f2e", sheen=0.1, pressed=True),
 }
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ const CELL_HEIGHT = 96
 /** Room for the slant, which leans the foot of the first character left. */
 const SLANT = 8
 const THICKNESS = 10
-const GAP = 1.5
+const GAP = 2
 
 const horizontal = (x1: number, x2: number, y: number): string => {
   const [a, b, h] = [x1 + GAP, x2 - GAP, THICKNESS / 2]
@@ -93,6 +93,16 @@ export const SegmentDisplay = ({ value, className }: SegmentDisplayProps) => {
       preserveAspectRatio="xMinYMax"
       className={cn("h-24 w-auto max-w-full overflow-visible [grid-area:1/1]", isLit ? "segments-lit" : "segments-off", className)}
     >
+      {isLit && (
+        <defs>
+          {/* The same in every display, so it does not matter whose is used. */}
+          <radialGradient id="segment-light">
+            <stop stopColor="var(--led-hot)" />
+            <stop offset="0.55" stopColor="var(--led-core)" />
+            <stop offset="1" stopColor="var(--led)" />
+          </radialGradient>
+        </defs>
+      )}
       <g transform={`translate(${SLANT} 0) skewX(-5)`}>
         {segments
           .filter((segment) => segment.isLit === isLit)

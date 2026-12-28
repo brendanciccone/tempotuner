@@ -129,3 +129,29 @@ describe("meter agrees with the classifier", () => {
     expect(container.querySelector("svg")?.getAttribute("class")).toMatch(/short:max-h-\[max\(\d+rem,/)
   })
 })
+
+describe("meter scale", () => {
+  it("joins the arc to the tick at each end in one line", () => {
+    // They were separate strokes, which left a notch in both corners.
+    const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)
+    const scale = container.querySelector("[data-testid='scale']")
+    expect(scale?.getAttribute("d")).toMatch(/^M [\d. ]+L [\d.]+ [\d.]+ A [\d. ]+L [\d. ]+$/)
+    expect(scale?.getAttribute("stroke-linejoin")).toBe("miter")
+    // Of 21 places, the two ends are in that line, and the two five cents out
+    // are the edges of the green zone.
+    const turns = [...container.querySelectorAll("line")].map((line) => Number(/rotate\((-?[\d.]+)/.exec(line.getAttribute("transform") ?? "")?.[1]))
+    expect(turns).toHaveLength(17)
+    expect(Math.max(...turns.map(Math.abs))).toBeLessThan(45)
+  })
+
+  it("keeps the needle in front of the print", () => {
+    // The print is masked, which lifts it over a drawing that has no position:
+    // the needle ran behind the scale and the green zone.
+    const { container } = render(<TuningIndicator cents={0} tuningStatus="in-tune" />)
+    const print = container.querySelector("[data-testid='scale']")?.closest("svg")
+    const needle = container.querySelector("[data-testid='needle']")?.closest("svg")
+    expect(print).toHaveClass("ink")
+    expect(needle).toHaveClass("relative")
+    expect(print?.nextElementSibling).toBe(needle)
+  })
+})

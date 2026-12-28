@@ -10,7 +10,7 @@ const SelectGroup = SelectPrimitive.Group
 const SelectValue = SelectPrimitive.Value
 
 const Triangle = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 10 6" aria-hidden="true" className={cn("w-2.5 shrink-0 fill-current", className)}>
+  <svg viewBox="0 0 10 6" aria-hidden="true" className={cn("ink w-2.5 shrink-0 fill-current", className)}>
     <path d="M0 0h10L5 6z" />
   </svg>
 )
@@ -27,7 +27,7 @@ const SelectTrigger = React.forwardRef<
     )}
     {...props}
   >
-    {children}
+    <span className="ink">{children}</span>
     <SelectPrimitive.Icon asChild>
       <Triangle />
     </SelectPrimitive.Icon>
@@ -82,12 +82,14 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "flex cursor-pointer items-center justify-between gap-4 rounded-sm px-1.5 py-2 text-base font-semibold outline-none select-none focus:bg-band-print focus:text-band",
+      "flex cursor-pointer items-center justify-between gap-4 rounded-sm px-1.5 py-2.5 text-base font-semibold outline-none select-none focus:bg-band-print focus:text-band focus:shadow-[inset_0_2px_4px_rgba(70,50,20,0.35)] forced-colors:focus:shadow-none",
       className,
     )}
     {...props}
   >
-    <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+    <span className="ink">
+      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+    </span>
     <SelectPrimitive.ItemIndicator>
       <span className="lamp -mr-px block" data-lit="true" aria-hidden="true" />
     </SelectPrimitive.ItemIndicator>

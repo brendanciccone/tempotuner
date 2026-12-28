@@ -26,7 +26,7 @@ const ToggleRow = ({ id, label, checked, onToggle }: ToggleRowProps) => (
   <div className="flex items-center justify-between gap-3">
     <Label htmlFor={id}>{label}</Label>
     <div className="flex items-center gap-3">
-      <span className="text-base text-print-soft" aria-hidden="true">
+      <span className="ink text-base text-print-soft" aria-hidden="true">
         {checked ? "On" : "Off"}
       </span>
       <Switch id={id} checked={checked} onCheckedChange={onToggle} />
@@ -50,7 +50,7 @@ export function TunerSettings({
         <ToggleRow id="octave-toggle" label="Show octave" checked={showOctave} onToggle={onToggleOctaveDisplay} />
 
         <div className="flex flex-wrap items-center justify-between gap-2 short:split:col-start-2 short:split:row-span-2 short:split:row-start-1">
-          <span className="text-base font-semibold" id="reference-freq-label">
+          <span className="ink text-base font-semibold" id="reference-freq-label">
             A4 reference
           </span>
           <div className="ml-auto flex items-center gap-2 narrow:w-full" role="group" aria-labelledby="reference-freq-label">
@@ -63,7 +63,7 @@ export function TunerSettings({
             <div
               aria-live="polite"
               aria-atomic="true"
-              className="lens flex h-11 w-24 items-center narrow:flex-1 justify-center text-base font-semibold whitespace-nowrap tabular-nums"
+              className="lens [--glow-x:50%] flex h-11 w-24 items-center narrow:flex-1 justify-center text-[0.9375rem] font-medium whitespace-nowrap tabular-nums"
             >
               {referenceFreq.toFixed(1)} Hz
             </div>

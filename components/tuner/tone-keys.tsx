@@ -61,7 +61,7 @@ export const ToneKeys = ({ strings, playingNote, heard, onPress, className }: To
                 )}
               </span>
             )}
-            <span className="relative">
+            <span className="ink relative">
               <span className={cn(isRow && "sr-only")}>Play</span> {note}
               {status && <span className="sr-only">{SPOKEN_STATUS[status]}</span>}
             </span>

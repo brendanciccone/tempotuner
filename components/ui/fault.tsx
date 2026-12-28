@@ -5,6 +5,6 @@ import { cn } from "@/lib/utils"
 export const Fault = ({ className, children }: { className?: string; children: ReactNode }) => (
   <div role="alert" className={cn("bezel flex w-full items-start gap-3 px-4.5 py-3", className)}>
     <span className="lamp mt-1.5" data-lit="true" aria-hidden="true" />
-    <p>{children}</p>
+    <p className="ink">{children}</p>
   </div>
 )

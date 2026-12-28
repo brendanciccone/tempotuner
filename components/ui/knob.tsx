@@ -13,6 +13,16 @@ const RADIUS = 60
 const FLUTE_DEGREES = 360 / 40
 const FRAMES = 6
 
+/** How far the cap is drawn above the middle of the dial (.knob-cap), as a part
+    of the way out to the ticks: it stands off the panel, seen from in front. */
+const LIFT = 0.067
+
+/** Turned about its own middle, the painted line would pass beside its tick. */
+const aimAt = (angle: number) => {
+  const radians = (angle * Math.PI) / 180
+  return (Math.atan2(Math.sin(radians), Math.cos(radians) - LIFT) * 180) / Math.PI
+}
+
 const frameAt = (angle: number) => {
   const turned = ((angle % FLUTE_DEGREES) + FLUTE_DEGREES) % FLUTE_DEGREES
   return Math.round((turned / FLUTE_DEGREES) * FRAMES) % FRAMES
@@ -98,7 +108,8 @@ export const Knob = ({
 
   return (
     <div className="relative h-48 w-48 shrink-0 narrow:h-36 narrow:w-36">
-      <svg viewBox="-94 -94 188 188" aria-hidden="true" className="absolute inset-0 overflow-visible text-print">
+      {/* Wider than the box, because a mask cuts off whatever sticks out of the drawing. */}
+      <svg viewBox="-110 -94 220 188" aria-hidden="true" className="ink absolute top-0 -left-[8.5%] h-full w-[117%] text-print">
         {ticks.map((at) => {
           const isMark = marks.includes(at)
           return (
@@ -123,8 +134,8 @@ export const Knob = ({
           return (
             <text
               key={at}
-              x={x * (RADIUS + (isAtSide ? 14 : 23))}
-              y={y * (RADIUS + (isAtSide ? 14 : 19)) + 4.5}
+              x={x * (RADIUS + (isAtSide ? 15 : 23))}
+              y={y * (RADIUS + (isAtSide ? 15 : 19)) + 4.5}
               textAnchor={isAtSide ? (x < 0 ? "end" : "start") : "middle"}
               fontSize={13}
               fontWeight={600}
@@ -147,10 +158,10 @@ export const Knob = ({
         onPointerUp={handleRelease}
         onLostPointerCapture={handleRelease}
         onKeyDown={handleKeyDown}
-        style={{ "--frame": frameAt(angleOf(value)) } as CSSProperties}
+        style={{ "--frame": frameAt(aimAt(angleOf(value))) } as CSSProperties}
         className="knob absolute inset-10 narrow:inset-[31px] cursor-grab touch-none select-none active:cursor-grabbing"
       >
-        <div data-testid="knob-cap" className="knob-cap h-full w-full" style={{ transform: `rotate(${angleOf(value)}deg)` }}>
+        <div data-testid="knob-cap" className="knob-cap h-full w-full" style={{ transform: `rotate(${aimAt(angleOf(value))}deg)` }}>
           <span className="knob-pointer" />
         </div>
       </div>
