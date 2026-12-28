@@ -38,6 +38,6 @@ export default defineConfig({
     build: { target: BROWSER_TARGETS, cssTarget: BROWSER_TARGETS },
   },
   fonts: [
-    googleFont("Barlow Semi Condensed", "--font-barlow", [500, 600]),
+    googleFont("Jost", "--font-jost", [500, 600]),
   ],
 })

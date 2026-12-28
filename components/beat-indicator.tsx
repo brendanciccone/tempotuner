@@ -45,10 +45,10 @@ export const BeatIndicator = ({
                 data-lit={isCurrent}
                 className={cn(
                   "step flex h-10 w-full items-center justify-center font-semibold tabular-nums",
-                  isCrowded ? "text-sm narrow:text-xs" : "text-base",
+                  isCrowded ? "text-sm tracking-tight narrow:text-[0.6875rem]" : "text-base",
                 )}
               >
-                {index + 1}
+                <span className="ink">{index + 1}</span>
               </div>
             </div>
           )

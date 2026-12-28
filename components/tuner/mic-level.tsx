@@ -17,7 +17,7 @@ export const MicLevel = ({ level, className }: MicLevelProps) => (
     aria-valuenow={level}
     className={cn("flex items-center justify-between gap-2 text-base", className)}
   >
-    <span aria-hidden="true">Mic</span>
+    <span className="lens-print" aria-hidden="true">Mic</span>
     <span className="flex gap-0.75" aria-hidden="true">
       {Array.from({ length: INPUT_LEVELS }, (_, index) => (
         <span

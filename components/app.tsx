@@ -73,7 +73,7 @@ export default function App() {
             )}
           >
             <span className="lamp" data-lit={isActive} aria-hidden="true" />
-            {label}
+            <span className="ink">{label}</span>
           </button>
         )
       })}

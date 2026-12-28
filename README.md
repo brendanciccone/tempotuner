@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://tempotuner.fourpixels.workers.dev">
-    <img src="docs/screenshots/desktop.png" width="860" alt="The tuner on a desktop: a needle meter with its green lamp lit, beside a red LED readout showing A at 440.6 Hz, 2 cents sharp and in tune">
+    <img src="docs/screenshots/desktop.png" width="860" alt="The tuner on a desktop: a needle meter with its green lamp lit, beside a red LED readout showing A at 440.5 Hz, 2 cents sharp and in tune">
   </a>
 </p>
 

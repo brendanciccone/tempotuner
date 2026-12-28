@@ -7,15 +7,15 @@ import PageLayout from "../layouts/page-layout.astro"
 // starts saving, sending or measuring anything.
 const EFFECTIVE = { iso: "2026-12-26", text: "December 26, 2026" }
 
-const HEADING = "mt-7 mb-1.5 text-xl font-semibold"
+const HEADING = "ink mt-7 mb-1.5 text-xl font-semibold"
 ---
 
 <PageLayout title="Privacy policy - TempoTuner">
   <meta slot="head" name="robots" content="noindex" />
   <main class="mx-auto w-full max-w-2xl px-2 py-4 sm:px-6 sm:py-10">
     <Unit>
-      <h1 class="text-3xl font-semibold">Privacy policy</h1>
-      <p class="mt-1 text-print-soft">
+      <h1 class="ink text-3xl font-semibold">Privacy policy</h1>
+      <p class="ink mt-1 text-print-soft">
         Effective <time datetime={EFFECTIVE.iso}>{EFFECTIVE.text}</time>
       </p>
 
@@ -49,7 +49,7 @@ const HEADING = "mt-7 mb-1.5 text-xl font-semibold"
       </p>
 
       <p class="mt-8">
-        <a class="key inline-block px-6 py-2.5 font-semibold" href="/">Back to TempoTuner</a>
+        <a class="key inline-block px-6 py-2.5 font-semibold" href="/"><span class="ink">Back to TempoTuner</span></a>
       </p>
     </Unit>
   </main>

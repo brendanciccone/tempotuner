@@ -42,7 +42,8 @@ export default function TapTempo() {
   // A lone tap after a pause: the reading shown belongs to the last run. The
   // metronome keeps its tempo until the next tap gives a new one.
   const [isCounting, setIsCounting] = useState(false)
-  const bpm = isCounting ? null : tempo
+  // Until a tempo is set it is the default, which is what the knob beside it is at.
+  const bpm = isCounting ? null : (tempo ?? DEFAULT_BPM)
   const [isAnimating, setIsAnimating] = useState(false)
 
   const calculateBPM = useCallback((tapTimes: number[]) => {
@@ -217,7 +218,7 @@ export default function TapTempo() {
           <div className="lens flex items-baseline justify-between gap-4 px-5 py-4" data-testid="bpm-readout">
             <SegmentDisplay value={readout.padStart(3)} className="h-20 narrow:h-16 sm:h-24" />
             <span className="sr-only">{readout}</span>
-            <span className="text-lg leading-0 font-semibold">BPM</span>
+            <span className="lens-print text-lg leading-0 font-medium">BPM</span>
           </div>
 
           {/* A real <button>, so focus and activation are the browser's. Its
@@ -236,8 +237,8 @@ export default function TapTempo() {
             data-lit={isAnimating}
             aria-label="Tap to set tempo"
           >
-            <span className="pointer-events-none text-3xl font-semibold">Tap</span>
-            <span className="pointer-events-none text-base pointer-coarse:hidden">or press any key</span>
+            <span className="ink pointer-events-none text-4xl font-semibold">Tap</span>
+            <span className="ink pointer-events-none text-base pointer-coarse:hidden">or press any key</span>
           </button>
         </div>
       </Section>

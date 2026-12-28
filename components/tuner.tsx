@@ -89,9 +89,9 @@ export default function Tuner() {
                   className="w-full"
                 >
                   <span className="lamp lamp-blink" data-lit="true" aria-hidden="true" />
-                  Tap to start tuner
+                  <span className="ink">Tap to start tuner</span>
                 </Button>
-                <p className="text-center text-print-soft">Your browser needs a tap before it can listen.</p>
+                <p className="ink text-center text-print-soft">Your browser needs a tap before it can listen.</p>
               </div>
             )}
             {state.error && (
@@ -103,7 +103,9 @@ export default function Tuner() {
                     void actions.retry()
                   }}
                 >
-                  Try again<span className="sr-only">, retry microphone access</span>
+                  <span className="ink">
+                    Try again<span className="sr-only">, retry microphone access</span>
+                  </span>
                 </Button>
               </>
             )}

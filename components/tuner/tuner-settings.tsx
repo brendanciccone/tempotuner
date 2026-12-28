@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Section } from "@/components/ui/section"
+import { SmallReadout } from "@/components/ui/segment-display"
 import { Sign } from "@/components/ui/sign"
 import { Switch } from "@/components/ui/switch"
 import { MAX_A4_FREQ, MIN_A4_FREQ } from "@/utils/note-utils"
@@ -26,7 +27,7 @@ const ToggleRow = ({ id, label, checked, onToggle }: ToggleRowProps) => (
   <div className="flex items-center justify-between gap-3">
     <Label htmlFor={id}>{label}</Label>
     <div className="flex items-center gap-3">
-      <span className="text-base text-print-soft" aria-hidden="true">
+      <span className="ink text-base text-print-soft" aria-hidden="true">
         {checked ? "On" : "Off"}
       </span>
       <Switch id={id} checked={checked} onCheckedChange={onToggle} />
@@ -50,11 +51,11 @@ export function TunerSettings({
         <ToggleRow id="octave-toggle" label="Show octave" checked={showOctave} onToggle={onToggleOctaveDisplay} />
 
         <div className="flex flex-wrap items-center justify-between gap-2 short:split:col-start-2 short:split:row-span-2 short:split:row-start-1">
-          <span className="text-base font-semibold" id="reference-freq-label">
+          <span className="ink text-base font-semibold" id="reference-freq-label">
             A4 reference
           </span>
           <div className="ml-auto flex items-center gap-2 narrow:w-full" role="group" aria-labelledby="reference-freq-label">
-            <Button size="icon" onClick={() => onAdjustReferenceFreq(-0.5)} disabled={referenceFreq <= MIN_A4_FREQ}>
+            <Button size="icon" className="narrow:shrink" onClick={() => onAdjustReferenceFreq(-0.5)} disabled={referenceFreq <= MIN_A4_FREQ}>
               <Sign of="minus" />
               <span className="sr-only">Decrease reference frequency</span>
             </Button>
@@ -63,11 +64,15 @@ export function TunerSettings({
             <div
               aria-live="polite"
               aria-atomic="true"
-              className="lens flex h-11 w-24 items-center narrow:flex-1 justify-center text-base font-semibold whitespace-nowrap tabular-nums"
+              className="lens [--glow-x:50%] flex h-11 w-24 shrink-0 items-center justify-center text-[0.9375rem] leading-none font-medium narrow:flex-1"
             >
-              {referenceFreq.toFixed(1)} Hz
+              <span className="absolute top-0 right-0 bottom-0 left-0 z-1 overflow-hidden opacity-0">{referenceFreq.toFixed(1)} Hz</span>
+              <span className="flex items-baseline gap-1.5" aria-hidden="true">
+                <SmallReadout value={referenceFreq} digits={3} decimals={1} />
+                <span className="lens-print">Hz</span>
+              </span>
             </div>
-            <Button size="icon" onClick={() => onAdjustReferenceFreq(0.5)} disabled={referenceFreq >= MAX_A4_FREQ}>
+            <Button size="icon" className="narrow:shrink" onClick={() => onAdjustReferenceFreq(0.5)} disabled={referenceFreq >= MAX_A4_FREQ}>
               <Sign of="plus" />
               <span className="sr-only">Increase reference frequency</span>
             </Button>

@@ -76,10 +76,33 @@ describe("built stylesheet", () => {
   })
 
   it("gives every conic gradient a fallback for Firefox before 83", () => {
+    // There are none now that the metal is in pictures. This is for any that come
+    // back, and the first line fails if the search ever stops finding them.
     const rules = css.match(/[^{}]+\{[^{}]*conic-gradient[^{}]*\}/g) ?? []
-    expect(rules.length).toBeGreaterThan(0)
+    expect(rules.length > 0).toBe(css.includes("conic-gradient"))
     for (const rule of rules) {
       expect(rule).toMatch(/background(?:-image)?:(?:(?!conic)[^;])+;background(?:-image)?:[^;]*conic-gradient/)
+    }
+  })
+
+  it("loses no value on the way through the minifier", () => {
+    // It writes "border-image: none" as "border-image:", which browsers drop,
+    // so the pictures stayed on in Windows High Contrast.
+    expect(css.match(/[{;](?!--)[a-z-]+:(?=[;}])/g) ?? []).toEqual([])
+  })
+
+  it("ships every picture of a part, and leaves the panel usable without them", () => {
+    // Safari 14.1 has no WebP before macOS Big Sur. There a part falls back to
+    // the plain colour under its picture, so each one needs a colour of its own.
+    const source = readFileSync(path.join(repoRoot, "src/styles/globals.css"), "utf8")
+    const used = new Set([...source.matchAll(/assets\/panel\/([\w-]+\.(?:webp|png))/g)].map(([, file]) => file))
+    expect([...used].sort()).toEqual(readdirSync(path.join(repoRoot, "src/assets/panel")).sort())
+    expect(css).not.toContain("assets/panel/")
+
+    const [normal] = source.split("@media (forced-colors: active)")
+    for (const part of ["unit", "stripes", "screw", "lens", "switch-slot", "bezel", "dial", "lamp", "key", "pad", "knob", "switch-cap", "meter-cover", "grille", "scoop", "tray"]) {
+      const rule = normal.match(new RegExp(`^ {2}\\.${part}(?:,[^{]*)? \\{([^}]*)\\}`, "m"))?.[1] ?? ""
+      expect(rule, part).toMatch(/background:[^;]*(?:gradient\(|var\(--|#[0-9a-f]{6})/)
     }
   })
 
