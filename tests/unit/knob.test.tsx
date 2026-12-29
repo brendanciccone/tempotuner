@@ -32,6 +32,24 @@ const renderKnob = (value: number, marks = [40, 240]) => {
 
 const pointer = (clientX: number, clientY: number, pointerId = 1) => ({ clientX, clientY, pointerId, button: 0 })
 
+describe("knob in the hand", () => {
+  it("never starts to highlight the page, on the knob or on the numbers around it", () => {
+    // Safari begins a selection from here all the same, whatever user-select says,
+    // and turning the knob then marked every word the pointer passed.
+    const { knob } = renderKnob(120)
+    const dial = knob.parentElement
+    expect(fireEvent.mouseDown(knob)).toBe(false)
+    expect(dial && fireEvent.mouseDown(dial)).toBe(false)
+    expect(dial?.querySelector("text") && fireEvent.mouseDown(dial.querySelector("text")!)).toBe(false)
+  })
+
+  it("still takes the focus when pressed, so the arrow keys turn it next", () => {
+    const { knob } = renderKnob(120)
+    fireEvent.pointerDown(knob, pointer(0, 0))
+    expect(document.activeElement).toBe(knob)
+  })
+})
+
 describe("knob picture", () => {
   it("turns its flutes with the painted line, to within half a step", () => {
     // 40 flutes, so the knob looks the same every 9 degrees, in 6 pictures.

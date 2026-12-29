@@ -85,6 +85,22 @@ describe("built stylesheet", () => {
     }
   })
 
+  it("lights and presses the parts without lifting them onto layers of their own", () => {
+    // To fade opacity or transform, a browser draws the part and whatever it
+    // overlaps apart from the page. In Safari a tap made the pad vanish and come
+    // back grey, because its grain was blended with what was under it, and
+    // redrew the minus key, which the pad's glow reaches.
+    expect(css).not.toMatch(/mix-blend-mode/)
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.(?:pad|key|step|lamp|dial)\b/.test(selector))
+    expect(rules.length).toBeGreaterThan(20)
+    for (const [, selector, body] of rules) {
+      expect(body, selector).not.toMatch(/transition(?:-property)?:[^;]*\b(?:opacity|transform|all)\b/)
+      expect(body, selector).not.toMatch(/will-change|translateZ|translate3d|scale\(/)
+    }
+    expect(css).toMatch(/@property --shown\s*\{[^}]*syntax:\s*["']<number>["']/)
+    expect(css).not.toMatch(/@keyframes [\w-]+\{[^@]*opacity/)
+  })
+
   it("loses no value on the way through the minifier", () => {
     // It writes "border-image: none" as "border-image:", which browsers drop,
     // so the pictures stayed on in Windows High Contrast.
