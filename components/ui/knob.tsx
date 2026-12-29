@@ -67,6 +67,7 @@ export const Knob = ({
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || dragRef.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
+    e.currentTarget.focus({ preventScroll: true })
     dragRef.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, value }
   }
 
@@ -107,7 +108,10 @@ export const Knob = ({
   for (let at = min; at <= max; at += tickStep) ticks.push(at)
 
   return (
-    <div className="relative h-48 w-48 shrink-0 narrow:h-36 narrow:w-36">
+    // Safari starts to highlight text from a press here, though none can be selected,
+    // and marks the whole page as the knob turns. This stops the press giving the
+    // knob the focus too, so it takes that for itself.
+    <div className="relative h-48 w-48 shrink-0 select-none narrow:h-36 narrow:w-36" onMouseDown={(e) => e.preventDefault()}>
       {/* Wider than the box, because a mask cuts off whatever sticks out of the drawing. */}
       <svg viewBox="-110 -94 220 188" aria-hidden="true" className="ink absolute top-0 -left-[8.5%] h-full w-[117%] text-print">
         {ticks.map((at) => {
