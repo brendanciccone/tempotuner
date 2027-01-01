@@ -143,6 +143,10 @@ describe("browserslist query cache (GHSA / Dependabot #79)", () => {
 // December 2026 added four more overrides, each with a floor below: ws under
 // miniflare, cross-spawn, minimatch 11.x and css-what. The November three went,
 // because miniflare and typescript-estree now ask for patched versions themselves.
+//
+// January 2027 dropped the minimatch override, which had come to pin 11.0.10
+// while later advisories were fixed above it, and raised js-yaml to 4.3.3. Both
+// are lint-only and hold through the lockfile.
 // ----------------------------------------------------------------
 
 // Resolved from the cwd rather than from `import.meta.url`: the jsdom
@@ -184,7 +188,7 @@ describe("patched-release comparison", () => {
 
   it("rejects the release immediately below each floor", () => {
     expect(isAtLeast("0.35.3", "0.35.4")).toBe(false)
-    expect(isAtLeast("4.3.1", "4.3.2")).toBe(false)
+    expect(isAtLeast("4.3.2", "4.3.3")).toBe(false)
     expect(isAtLeast("4.28.6", "4.28.7")).toBe(false)
     expect(isAtLeast("16.3.5", "16.3.6")).toBe(false)
     expect(isAtLeast("7.29.0", "7.29.1")).toBe(false)
@@ -197,7 +201,7 @@ describe("patched-release comparison", () => {
     expect(isAtLeast("5.0.2", "5.0.3")).toBe(false)
     expect(isAtLeast("8.22.9", "8.23.0")).toBe(false)
     expect(isAtLeast("7.1.0", "7.1.1")).toBe(false)
-    expect(isAtLeast("11.0.9", "11.0.10")).toBe(false)
+    expect(isAtLeast("11.0.24", "11.0.25")).toBe(false)
     expect(isAtLeast("4.0.2", "4.1.0")).toBe(false)
   })
 })
@@ -206,7 +210,7 @@ describe.each([
   // 0.35.4 closed GHSA-rgj7-g3m4-5g8c (libheif); 0.35.5 raised the floor for
   // GHSA-wq5f-xc86-pv6w (librsvg).
   { name: "sharp", floor: "0.35.5", advisories: "GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w" },
-  { name: "js-yaml", floor: "4.3.2", advisories: "GHSA-2883-xcg3-v3hh" },
+  { name: "js-yaml", floor: "4.3.3", advisories: "GHSA-2883-xcg3-v3hh, GHSA-2xrw-5p2q-h55j" },
   { name: "source-map-js", floor: "1.2.2", advisories: "GHSA-68fv-2mgg-jv7q" },
   // GHSA-587h-7wmj-h5pm, GHSA-698v-4r3x-3vcv and GHSA-r825-w8mm-5pxw are the
   // bundled launch-editor defects; the other two are vite's own dev server.
@@ -288,19 +292,21 @@ describe("brace-expansion floors (GHSA-q2hr-2g5m-vwhr, GHSA-qhr7-859c-m2p7, GHSA
 })
 
 // ----------------------------------------------------------------
-// minimatch also has two majors in the tree. GHSA-3924-r96c-gp9w affects only
-// 11.0.6 to 11.0.9, and eslint's own minimatch stays on 3.x, which the advisory
-// does not cover, so the floor applies to the 11.x entries alone.
+// minimatch also has two majors in the tree. These advisories affect only the
+// 11.x line, and eslint's own minimatch stays on 3.x, which they do not cover,
+// so the floor applies to the 11.x entries alone.
 // ----------------------------------------------------------------
 
-describe("minimatch 11.x floor (GHSA-3924-r96c-gp9w)", () => {
+const minimatch11Floor = "11.0.25"
+
+describe("minimatch 11.x floor (GHSA-3924-r96c-gp9w, GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8, GHSA-p9q2-3w37-w9wr)", () => {
   const locked11 = lockedVersionsOf("minimatch").filter((version) => version.startsWith("11."))
 
   it("appears in the lockfile", () => {
     expect(locked11.length).toBeGreaterThan(0)
   })
 
-  it("resolves every 11.x entry at or above 11.0.10", () => {
-    expect(locked11.filter((version) => !isAtLeast(version, "11.0.10"))).toEqual([])
+  it(`resolves every 11.x entry at or above ${minimatch11Floor}`, () => {
+    expect(locked11.filter((version) => !isAtLeast(version, minimatch11Floor))).toEqual([])
   })
 })

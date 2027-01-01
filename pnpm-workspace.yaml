@@ -8,8 +8,6 @@ allowBuilds:
   workerd: false
 
 overrides:
-  # GHSA-3924-r96c-gp9w: minimatch 11.0.6 to 11.0.9 has a cache-key flaw. Remove when a lockfile built without this override resolves no minimatch 11.x below 11.0.10.
-  "minimatch@>=11.0.0 <11.0.10": "11.0.10"
   # GHSA-37g9-w4hg-h9qr: miniflare pins ws 8.21.0, which has a memory exhaustion flaw. Remove when miniflare requires ws >= 8.23.0.
   "miniflare>ws": "^8.23.0"
   # GHSA-ghv9-86vm-4v8m and two more: cross-spawn below 7.1.1 allows command injection on Windows. Remove when a lockfile built without this override resolves no cross-spawn below 7.1.1.
